@@ -1,5 +1,7 @@
 # Oflayn AI
 
+**O'zbekcha** | [English](README.en.md)
+
 Katta til modelini (Qwen4, Gemma 4) o'z kompyuteringizda, internetsiz ishlatish uchun o'rnatuvchi va boshqaruv paneli. Windows va Linux uchun.
 
 Dastur kompyuteringizni tekshiradi, mos modelni taklif qiladi, server va modelni yuklab o'rnatadi, keyin modelni yoqish, to'xtatish, pauza qilish va sozlash imkonini beradi. Model [llama.cpp](https://github.com/ggml-org/llama.cpp) serverida ishlaydi va OpenAI hamda Anthropic API ko'rinishida `http://127.0.0.1:1234` manzilida ochiladi.
