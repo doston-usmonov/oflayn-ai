@@ -1,0 +1,4 @@
+*.exe
+*.part
+*.gguf
+settings.json

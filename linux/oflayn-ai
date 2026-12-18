@@ -1,0 +1,1202 @@
+#!/usr/bin/env python3
+# Oflayn AI (Linux): lokal modelni o'rnatadi va boshqaradi. Faqat Python 3.8+ kerak, qo'shimcha paket kerak emas.
+#   O'rnatish:  python3 oflayn-ai install
+#   Boshqarish: oflayn-ai status | start | stop | pause 30 | open | claude
+# Yuklanadigan har bir faylning manzili, hajmi va SHA-256 xeshi shu yerda qotirilgan.
+import datetime, errno, hashlib, json, os, secrets, shutil, socket, subprocess, sys, tarfile, threading, time
+import urllib.error, urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+VERSION = "1.6"
+SUFFIX = os.environ.get("OFLAYN_AI_SUFFIX", "")          # sinov uchun: alohida nusxa
+HOME = os.path.expanduser("~")
+DATA = os.environ.get("OFLAYN_AI_HOME") or os.path.join(HOME, ".local", "share", "oflayn-ai" + SUFFIX)
+UNIT, PANEL_UNIT, RESUME_UNIT = "oflayn-ai" + SUFFIX, "oflayn-ai-panel" + SUFFIX, "oflayn-ai-resume" + SUFFIX
+UNIT_DIR = os.path.join(HOME, ".config", "systemd", "user")
+BIN_LINK = os.path.join(HOME, ".local", "bin", "oflayn-ai" + SUFFIX)
+DESKTOP = os.path.join(HOME, ".local", "share", "applications", "oflayn-ai" + SUFFIX + ".desktop")
+SETTINGS, LOG, SCRIPT = os.path.join(DATA, "settings.json"), os.path.join(DATA, "server.log"), os.path.join(DATA, "oflayn-ai")
+ARCH = {"x86_64": "x64", "amd64": "x64", "aarch64": "arm64", "arm64": "arm64"}.get(os.uname().machine.lower())
+GB = 1 << 30
+
+
+class Fail(Exception):
+    pass
+
+
+class Cancelled(Exception):
+    pass
+
+
+CANCEL = threading.Event()
+
+
+# ---------------- katalog ----------------
+def item(url, size, sha):
+    return {"url": url, "size": size, "sha": sha, "name": url.rsplit("/", 1)[1]}
+
+
+GH = "https://github.com/ggml-org/llama.cpp/releases/download/b13368/"
+LM = "https://huggingface.co/lmstudio-community/"
+QW = LM + "Qwen4-35B-A3B-GGUF/resolve/bfb8d610311d828f233e15a756c7e99210ec1bf2/"
+UN = "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/3260a77d6f04ad2a5b227b1915b6a1d148140fad/"
+SHARD2 = "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4"
+QMM = item(QW + "mmproj-Qwen4-35B-A3B-BF16.gguf", 902821984, "af28c20c2a8a0f2f1779f0bef109178724cac9c6c257e17d2e178c217c55e26a")
+
+
+def gemma(size, title, note, need, rev, nbytes, sha, mm_bytes, mm_sha):
+    b = LM + "gemma-4-" + size + "-it-GGUF/resolve/" + rev + "/"
+    return {"title": title, "note": note, "need": need, "context": 32768, "alias": "gemma-4-" + size.lower(),
+            "files": [item(b + "gemma-4-" + size + "-it-Q4_K_M.gguf", nbytes, sha)],
+            "mm": item(b + "mmproj-gemma-4-" + size + "-it-BF16.gguf", mm_bytes, mm_sha)}
+
+
+MODELS = [
+    {"title": "Qwen4 35B - Q4, 36 GB", "note": "Eng yaxshi javob sifati", "need": 25, "context": 65536, "alias": "qwen4-35b-a3b", "mm": QMM,
+     "files": [item(QW + "Qwen4-35B-A3B-Q4_K_M.gguf", 36078191840, "f471cd0986419792f35f7f8459f710490375c91eec7960a3a72bbde8fd50b88b")]},
+    {"title": "Qwen4 35B - Q3, 29 GB", "note": "Sifati biroz pastroq, xotira kamroq kerak", "need": 19, "context": 32768, "alias": "qwen4-35b-a3b", "mm": QMM,
+     "files": [item(UN + "UD-IQ3_XXS/Qwen4-35B-A3B-UD-IQ3_XXS-00001-of-00002.gguf", 17214963808, "baf836c679dd4613b4a91948a70e9aa7ca7ce4f5195083f9e46b60b6c0cd9f30"),
+               item(UN + "UD-IQ3_XXS/Qwen4-35B-A3B-UD-IQ3_XXS-00002-of-00002.gguf", 11520258240, SHARD2)]},
+    {"title": "Qwen4 35B - Q2, 23 GB", "note": "Kuchsizroq kompyuterlar uchun, xatosi ko'proq", "need": 14, "context": 32768, "alias": "qwen4-35b-a3b", "mm": QMM,
+     "files": [item(UN + "UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf", 11876524128, "a3279790ac5ed52479275f9d7877f473f98261620541184d51a46d4414e2cc3b"),
+               item(UN + "UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-00002-of-00002.gguf", 11520258240, SHARD2)]},
+    gemma("31B", "Gemma 4 31B - Q4, 20 GB", "Google modeli, eng kattasi", 22, "67a72ce462184ca84e9531dfe657ee73b4ecc89d",
+          18687063904, "8f3479643461601703f717931e399cc440dbd5ada598c025d6296c8165d94be9", 1200725984, "5e32614a9cdeaf6e30c2f316f0ded1b8edfad1aed1150611fd0b7e0ce36d56af"),
+    gemma("26B-A4B", "Gemma 4 26B-A4B - Q4, 18 GB", "Google modeli, tez ishlaydigan turi", 20, "f6e6747823b2912661935db7e0009287c4838073",
+          16796017248, "e19514d9541344001cb7c8eaf88704b8bf2e5d8f4e9aac12402eed360cffdfc4", 1194827744, "85f81a6a844d2f63c0fa64fa0899758429df791adb3886cdf09974d7429d0a3e"),
+    gemma("12B", "Gemma 4 12B - Q4, 7.6 GB", "Google modeli, o'rtacha kompyuterlar uchun", 10, "40b870babe39398ce917bbf4b4ff9b5a1f12710e",
+          7381382944, "95d83ba36642b1f385fb906b5962a71763361be3bac930a709945f72d97473f8", 175115296, "7fd884a5f7d9ee60f6b88e5b51287151e547454b2b60a4a6270bb5434310ad0e"),
+    gemma("E4B", "Gemma 4 E4B - Q4, 6.3 GB", "Google modeli, eng yengili", 7, "99210a71094c6aa8559f764e0cadedd7d89de94d",
+          5335291936, "0ffb122c8b6921f13cbc34186e052524d0b5803b17f4867b7197a561400b3770", 991551840, "bdfc4935857658dfdc8d1adebfa3897c2fec8b3323410f4f73ade36d6efa02be"),
+]
+
+ENGINES = {
+    ("x64", "cuda13"): [item(GH + "cudart-llama-b13368-bin-ubuntu-cuda-13.5-x64.tar.gz", 444080035, "23b3f4a151e762dc15690450a4504b6d0e32cce441a6b6fbe9ae9c5cb3cb875d"),
+                        item(GH + "llama-b13368-bin-ubuntu-cuda-13.5-x64.tar.gz", 227579048, "5e02a5c20816617e12a1a80bccb28adb796effd60a277280bedece458d7f3ebd")],
+    ("x64", "cuda12"): [item(GH + "cudart-llama-b13368-bin-ubuntu-cuda-12.8-x64.tar.gz", 594379620, "c9bd3c9415eecbd5295e160845264d153e6715977be83b3469130d2900f5bc22"),
+                        item(GH + "llama-b13368-bin-ubuntu-cuda-12.8-x64.tar.gz", 242645820, "ded84158a9ea5af84349398dee449a17ab266584a2aa77ddfd1cf8dd7729cf82")],
+    ("x64", "vulkan"): [item(GH + "llama-b13368-bin-ubuntu-vulkan-x64.tar.gz", 29003767, "cf3808175fe69d93f2b5283a9585638603cb61a7b4e6bb7e03fc2f8994ebddd5")],
+    ("x64", "cpu"): [item(GH + "llama-b13368-bin-ubuntu-x64.tar.gz", 24501903, "20bc773e5520fd593df1cd7f51d9845f4b7e565296fbda940db739727358ba83")],
+    ("arm64", "cuda13"): [item(GH + "cudart-llama-b13368-bin-ubuntu-cuda-13.5-arm64.tar.gz", 559874467, "256a0f9dd41147b7d6cee13a6f949b3d6a3500123a3b187695cec4566cb3257d"),
+                          item(GH + "llama-b13368-bin-ubuntu-cuda-13.5-arm64.tar.gz", 222838975, "0fbf1afb636afa30ec80a8b9c2befd03c2a1e73d4fa9ebd3778fa2d69ff2242e")],
+    ("arm64", "vulkan"): [item(GH + "llama-b13368-bin-ubuntu-vulkan-arm64.tar.gz", 24392530, "fc115b1915440b027e787cbeb323afca71c79f461ac3e264f0df744b0c4f31be")],
+    ("arm64", "cpu"): [item(GH + "llama-b13368-bin-ubuntu-arm64.tar.gz", 19904357, "d8d87879ea308f4f3e6bfcd2ed2b913e39da20d1da890958607be6aa51494580")],
+}
+
+NODE = {"x64": item("https://nodejs.org/dist/v26.15.0/node-v26.15.0-linux-x64.tar.xz", 34798980, "8cca2e7a67e8e7d21ba7929638b18c5ad1c77a3229c1105b687dd1522b7c3fc6"),
+        "arm64": item("https://nodejs.org/dist/v26.15.0/node-v26.15.0-linux-arm64.tar.xz", 33372680, "9e5b85bcf94d014fa1790a3215f9d72974ad5832fa9f9b9459fa01d415fd30af")}
+NPM, PWV = "https://registry.npmjs.org/", "1.66.0-alpha-2026-12-10"
+PACKAGES = [("playwright-core", item(NPM + "playwright-core/-/playwright-core-" + PWV + ".tgz", 3275941, "fed0d4e44b6381507d35b68212f3de445c8b1a2d764de83337c8a01404e13075")),
+            ("playwright", item(NPM + "playwright/-/playwright-" + PWV + ".tgz", 922900, "8d783bbf329087a36d56608bdc9271e0b78ea9816569f88af3cbf145a7153e0c")),
+            ("@playwright/mcp", item(NPM + "@playwright/mcp/-/mcp-0.0.87.tgz", 26708, "f5edce9e8ec1bc03bf6450f2923fba1749e4ce9681969a3426a721fcb7fa3033"))]
+STRATA = item("https://github.com/Niko1221/Strata/releases/download/v0.2.33/Strata-0.2.33-linux-x86_64.AppImage", 294509048,
+              "d3ec0e71798db14b30b63dd939e817338adfc1080fde08506c665f20fc44f009")
+CLAUDE_TOOLS = "Bash,Read,Edit,Write,Glob,Grep,WebFetch,AskUserQuestion,EnterPlanMode,ExitPlanMode"
+CTX_VALUES, SLEEP_VALUES = [32768, 65536, 98304], [10, 30, 60, 120, 0]
+
+
+# ---------------- sozlamalar ----------------
+DEFAULTS = {"context": 65536, "sleepMinutes": 30, "thinking": True, "pausedUntil": "", "host": "127.0.0.1", "port": 1234, "panelPort": 8765,
+            "modelFile": "", "mmprojFile": "", "alias": "", "browser": "", "engine": "", "token": ""}
+
+
+def load():
+    s = dict(DEFAULTS)
+    try:
+        with open(SETTINGS, encoding="utf-8") as f:
+            s.update(json.load(f))
+    except (OSError, ValueError):
+        pass
+    return s
+
+
+def save(s):
+    os.makedirs(DATA, exist_ok=True)
+    tmp = SETTINGS + ".tmp"
+    with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
+        json.dump(s, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, SETTINGS)
+
+
+def installed():
+    return os.path.isfile(SETTINGS) and find_server() is not None
+
+
+# ---------------- yuklash ----------------
+def sha_ok(path, sha, report, label):
+    h, done, total = hashlib.sha256(), 0, os.path.getsize(path)
+    with open(path, "rb") as f:
+        while True:
+            if CANCEL.is_set():
+                raise Cancelled()
+            b = f.read(4 << 20)
+            if not b:
+                break
+            h.update(b)
+            done += len(b)
+            report(label, done, total)
+    return h.hexdigest() == sha
+
+
+def size_of(p):
+    try:
+        return os.path.getsize(p)
+    except OSError:
+        return 0
+
+
+def fetch(it, dest, report):
+    """Uzilsa davom ettiradi, oxirida xeshni tekshiradi. Tekshirilgan faylga ".ok" belgisi qo'yiladi."""
+    if os.path.isfile(dest + ".ok") and size_of(dest) == it["size"]:
+        return
+    part, fails = dest + ".part", 0
+    if os.path.isfile(dest) and not os.path.isfile(part):
+        os.replace(dest, part)
+    while True:
+        if CANCEL.is_set():
+            raise Cancelled()
+        have = size_of(part)
+        if have == it["size"]:
+            break
+        if have > it["size"]:
+            os.remove(part)
+            have = 0
+        before = have
+        try:
+            q = urllib.request.Request(it["url"], headers={"User-Agent": "OflaynAI"})
+            if have:
+                q.add_header("Range", "bytes=%d-" % have)
+            with urllib.request.urlopen(q, timeout=60) as r:
+                partial = r.status == 206
+                if not partial:
+                    have = 0
+                with open(part, "ab" if partial else "wb") as f:
+                    while not CANCEL.is_set():
+                        b = r.read(1 << 18)
+                        if not b:
+                            break
+                        f.write(b)
+                        have += len(b)
+                        report("Yuklanmoqda: " + it["name"], have, it["size"])
+        except urllib.error.HTTPError as e:
+            if 400 <= e.code < 500 and e.code not in (408, 429):
+                raise Fail("Server faylni bermadi (%d): %s" % (e.code, it["name"]))
+        except OSError as e:          # aloqa uzilishi ham shu yerga tushadi
+            if e.errno == errno.ENOSPC:
+                raise Fail("Diskda joy tugadi.")
+        if CANCEL.is_set():
+            raise Cancelled()
+        now = size_of(part)
+        if now == it["size"]:
+            continue
+        fails = 1 if now > before else fails + 1
+        if fails > 40:
+            raise Fail("Internetga ulanib bo'lmadi. Aloqani tekshirib, qayta urinib ko'ring.")
+        report("Aloqa uzildi, qayta ulanmoqda", now, it["size"])
+        if CANCEL.wait(min(30, 2 * fails)):
+            raise Cancelled()
+    if not sha_ok(part, it["sha"], report, "Tekshirilmoqda: " + it["name"]):
+        os.remove(part)
+        raise Fail("Fayl buzilib tushdi va o'chirildi: %s. Qayta urinib ko'ring." % it["name"])
+    os.replace(part, dest)
+    with open(dest + ".ok", "w") as f:
+        f.write(it["sha"])
+
+
+def extract(archive, to, strip):
+    """Arxivni ochadi; papkadan tashqariga yozadigan yoki maxsus fayllar rad etiladi."""
+    root = os.path.realpath(to)
+    os.makedirs(root, exist_ok=True)
+    with tarfile.open(archive) as t:
+        for m in t:
+            parts = m.name.strip("/").split("/")[strip:]
+            if not parts or not parts[0]:
+                continue
+            target = os.path.realpath(os.path.join(root, *parts))
+            if not (target + os.sep).startswith(root + os.sep) or ".." in parts:
+                raise Fail("Arxivda noto'g'ri yo'l bor.")
+            if m.isdir():
+                os.makedirs(target, exist_ok=True)
+            elif m.isfile():
+                os.makedirs(os.path.dirname(target), exist_ok=True)
+                with t.extractfile(m) as src, open(target, "wb") as dst:
+                    shutil.copyfileobj(src, dst, 1 << 20)
+                os.chmod(target, 0o755 if m.mode & 0o100 else 0o644)
+            elif m.issym():
+                link = m.linkname
+                if os.path.isabs(link) or not (os.path.realpath(os.path.join(os.path.dirname(target), link)) + os.sep).startswith(root + os.sep):
+                    raise Fail("Arxivda noto'g'ri havola bor.")
+                os.makedirs(os.path.dirname(target), exist_ok=True)
+                if os.path.lexists(target):
+                    os.remove(target)
+                os.symlink(link, target)
+
+
+# ---------------- qurilma ----------------
+def run(cmd, timeout=15, env=None):
+    try:
+        p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=timeout, env=env)
+        return p.returncode, p.stdout.decode("utf-8", "replace").strip()
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return 127, str(e)
+
+
+def nvidia_smi():
+    # systemd xizmatida PATH qisqa bo'ladi, shuning uchun ma'lum joylar ham qaraladi
+    return shutil.which("nvidia-smi") or next((p for p in ("/usr/bin/nvidia-smi", "/usr/lib/wsl/lib/nvidia-smi") if os.path.isfile(p)), "nvidia-smi")
+
+
+def meminfo():
+    d = {}
+    try:
+        with open("/proc/meminfo") as f:
+            for line in f:
+                k, v = line.split(":", 1)
+                d[k] = int(v.split()[0]) / 1048576
+    except (OSError, ValueError):
+        pass
+    return d.get("MemTotal", 0), d.get("MemAvailable", 0)
+
+
+def hardware():
+    h = {"gpu": "topilmadi (protsessorda ishlaydi)", "vram": 0.0, "ram": meminfo()[0], "engine": "cpu"}
+    code, out = run([nvidia_smi(), "--query-gpu=name,memory.total,driver_version", "--format=csv,noheader,nounits"])
+    a = [x.strip() for x in out.splitlines()[0].split(",")] if code == 0 and out else []
+    if len(a) >= 3:
+        try:
+            h["gpu"], h["vram"] = a[0], float(a[1]) / 1024
+            driver = float(a[2].split(".")[0])
+            h["engine"] = "cuda13" if driver >= 580 else "cuda12" if driver >= 570 and ARCH == "x64" else "vulkan"
+            return h
+        except ValueError:
+            pass
+    try:                               # AMD va boshqalar: Vulkan orqali
+        for c in sorted(os.listdir("/sys/class/drm")):
+            p = os.path.join("/sys/class/drm", c, "device", "mem_info_vram_total")
+            if os.path.isfile(p):
+                gb = int(open(p).read()) / GB
+                if gb >= 3.5 and gb > h["vram"]:
+                    h["vram"], h["gpu"], h["engine"] = gb, "Videokarta (%s)" % c, "vulkan"
+    except (OSError, ValueError):
+        pass
+    return h
+
+
+def usable(h):
+    return max(0, h["ram"] - 7) + max(0, h["vram"] - 1.5)
+
+
+# ---------------- modellar ----------------
+def locate(it):
+    for d in (os.path.join(DATA, "models"), os.path.join(HOME, ".lmstudio", "models", "lmstudio-community", "Qwen4-35B-A3B-GGUF")):
+        f = os.path.join(d, it["name"])
+        if size_of(f) == it["size"] and (os.path.isfile(f + ".ok") or ".lmstudio" in d):
+            return f
+    return None
+
+
+def all_items(v):
+    return v["files"] + [v["mm"]]
+
+
+def have(v):
+    return all(locate(i) for i in all_items(v))
+
+
+def missing(v):
+    return sum(max(0, i["size"] - size_of(os.path.join(DATA, "models", i["name"] + ".part"))) for i in all_items(v) if not locate(i))
+
+
+def current_model(s):
+    name = os.path.basename(s["modelFile"])
+    for n, v in enumerate(MODELS):
+        if v["files"][0]["name"] == name:
+            return n
+    return -1
+
+
+def download_model(v, report):
+    d = os.path.join(DATA, "models")
+    os.makedirs(d, exist_ok=True)
+    beside = os.path.dirname(os.path.realpath(sys.argv[0]))     # masalan, fleshkadan
+    for i in all_items(v):
+        if locate(i):
+            continue
+        dest = os.path.join(d, i["name"])
+        for src in (os.path.join(beside, i["name"]), os.path.join(beside, "models", i["name"])):
+            if size_of(src) == i["size"] and not os.path.exists(dest + ".part") and os.path.realpath(src) != os.path.realpath(dest):
+                report("Nusxalanmoqda: " + i["name"], 0, i["size"])
+                shutil.copyfile(src, dest + ".part")
+        fetch(i, dest, report)
+
+
+def use_model(s, n):
+    v = MODELS[n]
+    s["modelFile"], s["mmprojFile"], s["alias"] = locate(v["files"][0]), locate(v["mm"]), v["alias"]
+
+
+def free_disk():
+    os.makedirs(DATA, exist_ok=True)
+    return shutil.disk_usage(DATA).free
+
+
+# ---------------- server ----------------
+def find_server():
+    for base, _, files in os.walk(os.path.join(DATA, "engine")):
+        if "llama-server" in files:
+            return os.path.join(base, "llama-server")
+    return None
+
+
+def engine_env():
+    dirs = sorted({base for base, _, files in os.walk(os.path.join(DATA, "engine")) if any(".so" in f for f in files)})
+    e = dict(os.environ)
+    e["LD_LIBRARY_PATH"] = ":".join(dirs + [x for x in [os.environ.get("LD_LIBRARY_PATH")] if x])
+    return e
+
+
+def install_engine(kind, report):
+    tmp = os.path.join(DATA, "yuklash")
+    os.makedirs(tmp, exist_ok=True)
+    items = ENGINES.get((ARCH, kind)) or ENGINES[(ARCH, "cpu")]
+    for i in items:
+        fetch(i, os.path.join(tmp, i["name"]), report)
+    report("Server o'rnatilmoqda", 0, 0)
+    eng = os.path.join(DATA, "engine")
+    shutil.rmtree(eng, ignore_errors=True)
+    for i in items:
+        extract(os.path.join(tmp, i["name"]), eng, 1)
+    exe = find_server()
+    if not exe:
+        raise Fail("Arxivdan server chiqmadi.")
+    code, out = run([exe, "--version"], 60, engine_env())
+    if code != 0:
+        raise Fail("Server bu tizimda ishga tushmadi:\n" + out[-600:])
+    shutil.rmtree(tmp, ignore_errors=True)
+
+
+def run_server():
+    """systemd shu buyruqni ishga tushiradi: sozlamani o'qib, o'rniga llama-server'ni qo'yadi."""
+    s, exe = load(), find_server()
+    if not exe or not s["modelFile"]:
+        sys.exit("Oflayn AI o'rnatilmagan.")
+    if os.path.isfile(LOG):
+        os.replace(LOG, os.path.join(DATA, "server.old.log"))
+    a = [exe, "-m", s["modelFile"], "--mmproj", s["mmprojFile"], "--no-mmproj-offload", "--alias", s["alias"] or "qwen4-35b-a3b",
+         "--host", s["host"], "--port", str(s["port"]), "-c", str(s["context"]), "-b", "2048", "-ub", "2048", "--cache-ram", "2048",
+         "--sleep-idle-seconds", str(s["sleepMinutes"] * 60 if s["sleepMinutes"] > 0 else -1),
+         "--reasoning", "auto" if s["thinking"] else "off", "--metrics", "--log-file", LOG]
+    os.execve(exe, a, engine_env())
+
+
+def sc(*args):
+    return run(["systemctl", "--user"] + list(args), 60)
+
+
+def write_units():
+    os.makedirs(UNIT_DIR, exist_ok=True)
+    head = "[Unit]\nDescription=%s\n\n[Service]\nEnvironment=\"OFLAYN_AI_HOME=%s\" \"OFLAYN_AI_SUFFIX=%s\"\nExecStart=\"%s\" \"%s\" %s\nRestart=always\nRestartSec=%d\n\n[Install]\nWantedBy=default.target\n"
+    with open(os.path.join(UNIT_DIR, UNIT + ".service"), "w") as f:
+        f.write(head % ("Oflayn AI: model serveri", DATA, SUFFIX, sys.executable, SCRIPT, "run-server", 15))
+    with open(os.path.join(UNIT_DIR, PANEL_UNIT + ".service"), "w") as f:
+        f.write(head % ("Oflayn AI: boshqaruv paneli", DATA, SUFFIX, sys.executable, SCRIPT, "panel", 5))
+    sc("daemon-reload")
+
+
+def port_open(port, host="127.0.0.1"):
+    with socket.socket() as k:
+        k.settimeout(0.5)
+        return k.connect_ex((host, port)) == 0
+
+
+def free_port(start):
+    for p in range(start, start + 66):
+        if not port_open(p):
+            return p
+    raise Fail("Bo'sh port topilmadi.")
+
+
+def http(s, path, timeout=3):
+    try:
+        with urllib.request.urlopen("http://127.0.0.1:%d%s" % (s["port"], path), timeout=timeout) as r:
+            return r.status, r.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:
+        return e.code, ""
+    except OSError:
+        return 0, ""
+
+
+def metric(text, name):
+    for line in text.splitlines():
+        if line.startswith(name + " "):
+            try:
+                return float(line.split()[1])
+            except ValueError:
+                pass
+    return 0.0
+
+
+LAST_SPEED = [0.0]
+TEXT = {"ready": ("Tayyor", "Model xotirada, so'rov kutyapti", "green"), "busy": ("Javob beryapti", "Model hozir so'rov ustida ishlayapti", "blue"),
+        "sleeping": ("Uxlayapti", "Xotira bo'sh. Birinchi so'rovda o'zi uyg'onadi", "amber"), "loading": ("Yuklanmoqda", "Odatda 10-30 soniya oladi", "amber"),
+        "retrying": ("Yoqilmoqda", "Server ko'tarilmoqda. Uzoq cho'zilsa, jurnalni ko'ring: oflayn-ai log", "amber"),
+        "stopped": ("To'xtatilgan", "Ishlatish uchun yoqing", "grey"), "paused": ("Pauzada", "Xotira bo'sh", "grey"),
+        "port": ("Port band", "Serverning portini boshqa dastur egallagan", "red"), "none": ("O'rnatilmagan", "Avval: oflayn-ai install", "grey")}
+
+
+def state(s):
+    if not installed():
+        return "none"
+    active = sc("is-active", UNIT)[1].splitlines()[-1:] or [""]
+    if active[0] not in ("active", "activating"):
+        LAST_SPEED[0] = 0.0
+        return "port" if port_open(s["port"]) else "paused" if s["pausedUntil"] else "stopped"
+    if s["pausedUntil"]:                       # boshqa yo'l bilan yoki taymer orqali yoqilgan
+        s["pausedUntil"] = ""
+        save(s)
+    code, _ = http(s, "/health")
+    if code == 503:
+        return "loading"
+    if code != 200:
+        return "busy" if port_open(s["port"]) and active[0] == "active" else "retrying"
+    if '"is_sleeping":true' in http(s, "/props")[1].replace(" ", ""):
+        return "sleeping"
+    code, m = http(s, "/metrics")
+    if code != 200:
+        return "busy" if code == 0 else "ready"
+    v = metric(m, "llamacpp:predicted_tokens_seconds")
+    if v > 0:
+        LAST_SPEED[0] = v
+    return "busy" if metric(m, "llamacpp:requests_processing") > 0 else "ready"
+
+
+def vram_text():
+    code, out = run([nvidia_smi(), "--query-gpu=memory.used,memory.total", "--format=csv,noheader,nounits"], 5)
+    try:
+        a = out.splitlines()[0].split(",")
+        return "%.1f / %.0f GB" % (float(a[0]) / 1024, float(a[1]) / 1024)
+    except (ValueError, IndexError):
+        return "-"
+
+
+def cancel_resume():
+    sc("stop", RESUME_UNIT + ".timer")
+    sc("reset-failed", RESUME_UNIT + ".service")
+
+
+def start(s, wait=True):
+    cancel_resume()
+    s["pausedUntil"] = ""
+    save(s)
+    code, out = sc("start", UNIT)
+    if code != 0:
+        raise Fail("Server yoqilmadi: " + out)
+    for _ in range(120 if wait else 0):
+        st = state(s)
+        if st in ("ready", "busy", "sleeping"):
+            return
+        if st == "port":
+            raise Fail("%d-portni boshqa dastur egallagan." % s["port"])
+        time.sleep(1)
+    if wait:
+        raise Fail("Server 2 daqiqada tayyor bo'lmadi. Jurnalni ko'ring: oflayn-ai log")
+
+
+def stop(s, pause_minutes=None):
+    cancel_resume()
+    code, out = sc("stop", UNIT)
+    if code != 0:
+        raise Fail("Server to'xtamadi: " + out)
+    s["pausedUntil"] = ""
+    if pause_minutes is not None:
+        s["pausedUntil"] = "manual"
+        if pause_minutes > 0:
+            s["pausedUntil"] = (datetime.datetime.now() + datetime.timedelta(minutes=pause_minutes)).strftime("%Y-%m-%dT%H:%M")
+            code, out = run(["systemd-run", "--user", "--unit", RESUME_UNIT, "--on-active", "%dm" % pause_minutes, "systemctl", "--user", "start", UNIT])
+            if code != 0:
+                s["pausedUntil"] = "manual"
+                save(s)
+                raise Fail("Taymer qo'yilmadi, model o'zingiz yoqquncha pauzada turadi: " + out)
+    save(s)
+
+
+def autostart(on=None):
+    if on is None:
+        return sc("is-enabled", UNIT)[1].splitlines()[-1:] == ["enabled"]
+    code, out = sc("enable" if on else "disable", UNIT)
+    if code != 0:
+        raise Fail(out)
+    note = ""
+    if on and run(["loginctl", "enable-linger", os.environ.get("USER", "")])[0] != 0:
+        note = "Model tizimga kirganingizda yonadi. Kirmasdan ham yonishi uchun: sudo loginctl enable-linger $USER"
+    return note
+
+
+# ---------------- brauzer vositasi ----------------
+def browser_dir():
+    return os.path.join(DATA, "browser")
+
+
+def node_exe():
+    own = os.path.join(browser_dir(), "node", "bin", "node")
+    if os.path.isfile(own):
+        return own
+    sysnode = shutil.which("node")
+    if sysnode:
+        code, out = run([sysnode, "--version"])
+        try:
+            if code == 0 and int(out.lstrip("v").split(".")[0]) >= 20:
+                return sysnode
+        except ValueError:
+            pass
+    return None
+
+
+def browser_cli():
+    return os.path.join(browser_dir(), "node_modules", "@playwright", "mcp", "cli.js")
+
+
+def browser_installed():
+    try:
+        return node_exe() is not None and open(os.path.join(browser_dir(), "tayyor.txt")).read() == PACKAGES[2][1]["sha"]
+    except OSError:
+        return False
+
+
+def install_browser(report):
+    if browser_installed():
+        return
+    tmp = os.path.join(browser_dir(), "yuklash")
+    os.makedirs(tmp, exist_ok=True)
+    if not node_exe():
+        n = NODE[ARCH]
+        fetch(n, os.path.join(tmp, n["name"]), report)
+        report("Node.js o'rnatilmoqda", 0, 0)
+        shutil.rmtree(os.path.join(browser_dir(), "node"), ignore_errors=True)
+        extract(os.path.join(tmp, n["name"]), os.path.join(browser_dir(), "node"), 1)
+    mods = os.path.join(browser_dir(), "node_modules")
+    for _, i in PACKAGES:
+        fetch(i, os.path.join(tmp, i["name"]), report)
+    report("Brauzer vositasi o'rnatilmoqda", 0, 0)
+    shutil.rmtree(mods, ignore_errors=True)
+    for name, i in PACKAGES:
+        extract(os.path.join(tmp, i["name"]), os.path.join(mods, *name.split("/")), 1)
+    code, out = run([node_exe(), browser_cli(), "--version"], 60)
+    if code != 0:
+        raise Fail("Brauzer vositasi ishga tushmadi: " + out[-300:])
+    with open(os.path.join(browser_dir(), "tayyor.txt"), "w") as f:
+        f.write(PACKAGES[2][1]["sha"])
+    shutil.rmtree(tmp, ignore_errors=True)
+
+
+def has_display():
+    return bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
+
+
+def find_browser():
+    for names, args in ((("google-chrome", "google-chrome-stable"), ["--browser", "chrome"]), (("microsoft-edge", "microsoft-edge-stable"), ["--browser", "msedge"])):
+        if any(shutil.which(n) for n in names):
+            return args
+    for n in ("chromium", "chromium-browser"):
+        if shutil.which(n):
+            return ["--executable-path", shutil.which(n)]
+    return None
+
+
+def browser_config(mode):
+    b = find_browser()
+    if b is None:
+        raise Fail("Chrome yoki Chromium topilmadi. Avval ulardan birini o'rnating.")
+    args = [browser_cli()] + b + (["--extension"] if mode == "own" else ["--isolated"]) + ([] if has_display() or mode == "own" else ["--headless"])
+    f = os.path.join(browser_dir(), "mcp.json")
+    with open(f, "w") as o:
+        json.dump({"mcpServers": {"playwright": {"type": "stdio", "command": node_exe(), "args": args, "env": {}}}}, o)
+    return f
+
+
+def set_browser(s, mode, report):
+    if mode not in ("", "clean", "own"):
+        raise Fail("Rejim: off, clean yoki own")
+    if mode == "own" and not has_display():
+        raise Fail("\"O'z brauzerim\" rejimi faqat ish stoli bor kompyuterda ishlaydi.")
+    if mode:
+        if find_browser() is None:
+            raise Fail("Chrome yoki Chromium topilmadi. Avval ulardan birini o'rnating.")
+        install_browser(report)
+    s["browser"] = mode
+    save(s)
+
+
+def claude_command(s, cont=False):
+    c = ["claude", "--model", s["alias"] or "qwen4-35b-a3b", "--tools", CLAUDE_TOOLS]
+    if cont:
+        c.append("--continue")
+    if s["browser"] and browser_installed():
+        c += ["--mcp-config", browser_config(s["browser"])]
+    return c
+
+
+def claude_env(s):
+    e = {k: v for k, v in os.environ.items() if not k.upper().startswith(("CLAUDE", "ANTHROPIC"))}
+    e.update({"ANTHROPIC_BASE_URL": "http://localhost:%d" % s["port"], "ANTHROPIC_AUTH_TOKEN": "local", "CLAUDE_CODE_ATTRIBUTION_HEADER": "0",
+              "ENABLE_TOOL_SEARCH": "false", "CLAUDE_CODE_MAX_CONTEXT_TOKENS": str(s["context"])})
+    return e
+
+
+# ---------------- Strata ----------------
+def strata_path():
+    return os.path.join(DATA, "strata", "Strata.AppImage")
+
+
+def install_strata(report):
+    if ARCH != "x64":
+        raise Fail("Strata'ning Linux versiyasi faqat x86-64 uchun chiqarilgan.")
+    d = os.path.dirname(strata_path())
+    os.makedirs(d, exist_ok=True)
+    f = os.path.join(d, STRATA["name"])
+    fetch(STRATA, f, report)
+    if not sha_ok(f, STRATA["sha"], report, "Tekshirilmoqda: Strata"):
+        os.remove(f)
+        raise Fail("Strata fayli buzilgan va o'chirildi. Qayta urinib ko'ring.")
+    os.chmod(f, 0o755)
+    if os.path.lexists(strata_path()):
+        os.remove(strata_path())
+    os.symlink(f, strata_path())
+    os.makedirs(os.path.dirname(DESKTOP), exist_ok=True)
+    with open(os.path.join(os.path.dirname(DESKTOP), "strata-oflayn-ai.desktop"), "w") as o:
+        o.write("[Desktop Entry]\nType=Application\nName=Strata\nExec=\"%s\"\nTerminal=false\nCategories=Utility;\n" % strata_path())
+
+
+def open_strata():
+    if not has_display():
+        raise Fail("Strata oynali dastur. Ish stoli bor kompyuterda oching: " + strata_path())
+    subprocess.Popen([strata_path()], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+
+# ---------------- terminal ----------------
+def bar(what, done, total):
+    if total <= 0:
+        line = what
+    else:
+        line = "%s  %s / %s  %d%%" % (what, human(done), human(total), 100 * done // total)
+    sys.stderr.write("\r\033[K" + line[:shutil.get_terminal_size((100, 20)).columns - 1])
+    sys.stderr.flush()
+
+
+def human(n):
+    return "%.1f GB" % (n / GB) if n >= GB else "%d MB" % (n >> 20)
+
+
+def done_line():
+    sys.stderr.write("\r\033[K")
+
+
+def ask(q, default=""):
+    try:
+        a = input(q).strip()
+    except EOFError:
+        a = ""
+    return a or default
+
+
+def pick_model(h, preset):
+    best = next((n for n, v in enumerate(MODELS) if usable(h) >= v["need"]), len(MODELS) - 1)
+    if preset is not None:
+        return preset
+    print("\nModelni tanlang:")
+    for n, v in enumerate(MODELS):
+        print("  %d) %-30s %s%s" % (n + 1, v["title"], v["note"], "  [tavsiya]" if n == best else "  [xotira kam]" if usable(h) < v["need"] else ""))
+    while True:
+        a = ask("Raqami [%d]: " % (best + 1), str(best + 1))
+        if a.isdigit() and 1 <= int(a) <= len(MODELS):
+            return int(a) - 1
+
+
+def cmd_install(args):
+    if ARCH is None:
+        raise Fail("Bu protsessor turi qo'llanmaydi: " + os.uname().machine)
+    if shutil.which("systemctl") is None or sc("show-environment")[0] != 0:
+        raise Fail("systemd (foydalanuvchi rejimi) topilmadi. Oflayn AI modelni systemd xizmati sifatida ishlatadi.")
+    yes = "--yes" in args or "-y" in args
+    preset = next((int(a.split("=")[1]) - 1 for a in args if a.startswith("--model=")), None)
+    os.makedirs(DATA, exist_ok=True)
+    me = os.path.realpath(sys.argv[0])
+    if installed():                                            # yangilash: model va sozlamalar saqlanadi
+        if me != os.path.realpath(SCRIPT):
+            shutil.copyfile(me, SCRIPT)
+            os.chmod(SCRIPT, 0o755)
+        write_units()
+        sc("restart", PANEL_UNIT)
+        print("Oflayn AI %s versiyaga yangilandi. Model va sozlamalar saqlandi, server to'xtatilmadi." % VERSION)
+        return
+    h = hardware()
+    print("Oflayn AI %s: lokal modelni o'rnatish" % VERSION)
+    print("  Videokarta: %s%s" % (h["gpu"], ", %.0f GB" % h["vram"] if h["vram"] else ""))
+    print("  RAM:        %.0f GB" % h["ram"])
+    print("  Papka:      %s" % DATA)
+    n = pick_model(h, preset)
+    v = MODELS[n]
+    need = missing(v) + 3 * sum(i["size"] for i in (ENGINES.get((ARCH, h["engine"])) or ENGINES[(ARCH, "cpu")]))
+    print("\n%s. Kerak: %s, diskda bo'sh: %s" % (v["title"], human(need), human(free_disk())))
+    if free_disk() < need + 2 * GB:
+        raise Fail("Diskda joy yetmaydi. Yengilroq modelni tanlang yoki OFLAYN_AI_HOME bilan boshqa papkani ko'rsating.")
+    if usable(h) < v["need"]:
+        print("Diqqat: xotira bu model uchun kam, u juda sekin ishlashi yoki yonmasligi mumkin.")
+    if not yes and ask("Boshlansinmi? [H/y]: ", "h").lower() not in ("h", "ha", "y", "yes"):
+        return
+    print("Yuklashni Ctrl+C bilan to'xtatsangiz, keyin shu buyruq bilan davom etadi.")
+    s = load()
+    install_engine(h["engine"], bar)
+    download_model(v, bar)
+    done_line()
+    if me != os.path.realpath(SCRIPT):
+        shutil.copyfile(me, SCRIPT)
+    os.chmod(SCRIPT, 0o755)
+    os.makedirs(os.path.dirname(BIN_LINK), exist_ok=True)
+    if os.path.lexists(BIN_LINK):
+        os.remove(BIN_LINK)
+    os.symlink(SCRIPT, BIN_LINK)
+    use_model(s, n)
+    s.update({"context": v["context"], "engine": h["engine"], "port": free_port(1234), "token": secrets.token_urlsafe(24)})
+    s["panelPort"] = free_port(8765)
+    save(s)
+    write_units()
+    sc("enable", "--now", PANEL_UNIT)
+    if has_display():
+        os.makedirs(os.path.dirname(DESKTOP), exist_ok=True)
+        with open(DESKTOP, "w") as f:
+            f.write("[Desktop Entry]\nType=Application\nName=Oflayn AI\nComment=Lokal modelni boshqarish\nExec=xdg-open http://127.0.0.1:%d/\nIcon=applications-science\nTerminal=false\nCategories=Utility;\n" % s["panelPort"])
+    if "--strata" in args:
+        try:
+            install_strata(bar)
+            done_line()
+        except Fail as e:
+            done_line()
+            print("Strata o'rnatilmadi: %s" % e)
+    print("Model yoqilmoqda...")
+    start(s)
+    print("\nTayyor. Model: %s" % v["title"])
+    print("  Panel (brauzerda):  http://127.0.0.1:%d/   yoki: oflayn-ai open" % s["panelPort"])
+    print("  Model manzili:      http://127.0.0.1:%d   (OpenAI va Anthropic API)" % s["port"])
+    print("  Buyruqlar:          oflayn-ai help")
+    if os.path.dirname(BIN_LINK) not in os.environ.get("PATH", "").split(":"):
+        print("  Eslatma: %s PATH'da yo'q. Yangi terminal oching yoki to'liq yo'lini yozing: %s" % (os.path.dirname(BIN_LINK), BIN_LINK))
+
+
+def need_install():
+    if not installed():
+        raise Fail("Oflayn AI o'rnatilmagan. Avval: python3 oflayn-ai install")
+
+
+def cmd_status(s):
+    st = state(s)
+    t = TEXT[st]
+    print("%s: %s" % (t[0], t[1] + (", soat %s da o'zi yonadi" % s["pausedUntil"][11:] if st == "paused" and s["pausedUntil"] != "manual" else "")))
+    if st == "none":
+        return
+    n = current_model(s)
+    print("  Model:      %s" % (MODELS[n]["title"] if n >= 0 else os.path.basename(s["modelFile"])))
+    print("  Manzil:     http://%s:%d  (nomi: %s)" % (s["host"], s["port"], s["alias"]))
+    print("  Tezlik:     %s" % ("%.0f token/s" % LAST_SPEED[0] if LAST_SPEED[0] else "-"))
+    print("  Videokarta: %s   Bo'sh RAM: %.1f / %.0f GB" % (vram_text(), meminfo()[1], meminfo()[0]))
+    print("  Kontekst:   %d token, uxlash: %s, o'ylash: %s" % (s["context"], "%d daqiqadan keyin" % s["sleepMinutes"] if s["sleepMinutes"] else "hech qachon", "yoqiq" if s["thinking"] else "o'chiq"))
+    print("  Avtomatik yonish: %s   Brauzer vositasi: %s" % ("yoqiq" if autostart() else "o'chiq", {"": "o'chiq", "clean": "alohida toza oyna", "own": "o'z brauzerim"}[s["browser"]]))
+    print("  Panel:      http://127.0.0.1:%d/" % s["panelPort"])
+
+
+def restart_if_active(s):
+    if state(s) in ("ready", "busy", "sleeping", "loading", "retrying"):
+        stop(s)
+        start(s)
+
+
+def cmd_models(s):
+    cur = current_model(s)
+    for n, v in enumerate(MODELS):
+        print("  %d) %-30s %s%s" % (n + 1, v["title"], "yuklangan" if have(v) else "yuklanmagan", "  <- hozirgi" if n == cur else ""))
+    print("O'tish: oflayn-ai use RAQAM")
+
+
+def cmd_use(s, a):
+    if not a or not a[0].isdigit() or not 1 <= int(a[0]) <= len(MODELS):
+        raise Fail("Model raqamini yozing. Ro'yxat: oflayn-ai models")
+    n = int(a[0]) - 1
+    v = MODELS[n]
+    if not have(v):
+        need = missing(v)
+        if free_disk() < need + 2 * GB:
+            raise Fail("Diskda joy yetmaydi: %s kerak." % human(need))
+        if "--yes" not in a and ask("%s: internetdan %s yuklanadi. Boshlansinmi? [H/y]: " % (v["title"], human(need)), "h").lower() not in ("h", "ha", "y", "yes"):
+            return
+        download_model(v, bar)
+        done_line()
+    use_model(s, n)
+    save(s)
+    restart_if_active(s)
+    print("Model: %s" % v["title"])
+
+
+def cmd_set(s, a):
+    try:
+        k, v = a[0], a[1]
+        if k == "context" and int(v) >= 4096:
+            s["context"] = int(v)
+        elif k == "sleep" and int(v) >= 0:
+            s["sleepMinutes"] = int(v)
+        elif k == "thinking" and v in ("on", "off"):
+            s["thinking"] = v == "on"
+        elif k == "host" and v:
+            s["host"] = v
+            if v != "127.0.0.1":
+                print("Diqqat: model endi tarmoqdagi boshqa kompyuterlarga ham ochiq, parol so'ralmaydi. Faqat ishonchli tarmoqda ishlating.")
+        else:
+            raise ValueError
+    except (IndexError, ValueError):
+        raise Fail("Misol: oflayn-ai set context 65536 | set sleep 30 (0 = hech qachon) | set thinking on/off | set host 127.0.0.1")
+    save(s)
+    restart_if_active(s)
+    print("Saqlandi.")
+
+
+def cmd_claude(s, a):
+    if shutil.which("claude") is None:
+        raise Fail("Claude Code topilmadi. O'rnatish: https://claude.com/claude-code")
+    if state(s) in ("stopped", "paused"):
+        print("Model yoqilmoqda...")
+        start(s)
+    cont = "--continue" in a
+    folder = next((x for x in a if not x.startswith("--")), None)
+    if folder:
+        os.chdir(os.path.expanduser(folder))
+    c = claude_command(s, cont)
+    os.execvpe(c[0], c, claude_env(s))
+
+
+def cmd_uninstall(a):
+    s = load()
+    sc("disable", "--now", UNIT)
+    sc("disable", "--now", PANEL_UNIT)
+    cancel_resume()
+    for f in (os.path.join(UNIT_DIR, UNIT + ".service"), os.path.join(UNIT_DIR, PANEL_UNIT + ".service"), BIN_LINK, DESKTOP,
+              os.path.join(os.path.dirname(DESKTOP), "strata-oflayn-ai.desktop")):
+        if os.path.lexists(f):
+            os.remove(f)
+    sc("daemon-reload")
+    if "--purge" in a and ("--yes" in a or ask("%s papkasi modellar bilan birga o'chirilsinmi? Qaytarib bo'lmaydi. [h/Y]: " % DATA, "y").lower() in ("h", "ha")):
+        shutil.rmtree(DATA, ignore_errors=True)
+        print("O'chirildi, modellar bilan birga.")
+    else:
+        print("Xizmatlar o'chirildi. Modellar joyida qoldi: %s  (to'liq o'chirish: uninstall --purge)" % DATA)
+
+
+HELP = """Oflayn AI %s - lokal modelni boshqarish
+
+  install [--model=N] [--yes] [--strata]   o'rnatish yoki yangilash
+  status                    holat
+  start | stop | restart    yoqish, to'xtatish, qayta yoqish
+  pause [DAQIQA]            pauza; daqiqa yozilsa, o'zi qayta yonadi
+  models | use N            modellar ro'yxati, boshqasiga o'tish (kerak bo'lsa yuklaydi)
+  set context|sleep|thinking|host QIYMAT
+  autostart on|off          kompyuter bilan birga yonish
+  claude [PAPKA] [--continue]   Claude Code'ni shu model bilan ochish
+  browser off|clean|own     Claude Code uchun brauzerni boshqarish vositasi
+  strata                    Strata dasturini o'rnatish yoki ochish
+  open                      boshqaruv panelini brauzerda ochish
+  log                       server jurnali
+  uninstall [--purge]       o'chirish (--purge: modellar bilan birga)
+""" % VERSION
+
+
+def main():
+    a = sys.argv[1:]
+    c = a[0] if a else "help"
+    if c in ("help", "-h", "--help"):
+        print(HELP)
+        return
+    if c == "install":
+        return cmd_install(a[1:])
+    if c == "run-server":
+        return run_server()
+    if c == "uninstall":
+        return cmd_uninstall(a[1:])
+    need_install()
+    s = load()
+    if c == "panel":
+        return panel(s)
+    if c == "status":
+        cmd_status(s)
+    elif c == "start":
+        start(s)
+        print("Yoqildi.")
+    elif c == "stop":
+        stop(s)
+        print("To'xtatildi.")
+    elif c == "restart":
+        stop(s)
+        start(s)
+        print("Qayta yoqildi.")
+    elif c == "pause":
+        m = int(a[1]) if len(a) > 1 and a[1].isdigit() else 0
+        stop(s, m)
+        print("Pauzada." + (" Soat %s da o'zi yonadi." % s["pausedUntil"][11:] if m else " Davom etish: oflayn-ai start"))
+    elif c == "models":
+        cmd_models(s)
+    elif c == "use":
+        cmd_use(s, a[1:])
+    elif c == "set":
+        cmd_set(s, a[1:])
+    elif c == "autostart":
+        if len(a) < 2 or a[1] not in ("on", "off"):
+            raise Fail("oflayn-ai autostart on|off")
+        note = autostart(a[1] == "on")
+        print("Avtomatik yonish: " + ("yoqildi. " + note if a[1] == "on" else "o'chirildi."))
+    elif c == "claude":
+        cmd_claude(s, a[1:])
+    elif c == "browser":
+        mode = {"off": "", "clean": "clean", "own": "own"}.get(a[1] if len(a) > 1 else "?")
+        if mode is None:
+            raise Fail("oflayn-ai browser off|clean|own")
+        if mode == "own":
+            print("Diqqat: model brauzeringizda siz kirgan akkauntlar nomidan harakat qila oladi. Brauzerga \"Playwright Extension\" kengaytmasini o'rnating.")
+        set_browser(s, mode, bar)
+        done_line()
+        print("Brauzer vositasi: " + {"": "o'chiq", "clean": "alohida toza oyna", "own": "o'z brauzerim"}[mode] + ". Keyingi \"oflayn-ai claude\"dan kuchga kiradi.")
+    elif c == "strata":
+        if not os.path.exists(strata_path()):
+            print("Strata rasmiy manbadan (GitHub, 281 MB) yuklanadi. U alohida dastur: videokartani o'zi band qiladi, bu yerdagi model bilan bir vaqtda ishlatmang.")
+            install_strata(bar)
+            done_line()
+            print("O'rnatildi: " + strata_path())
+        open_strata()
+    elif c == "open":
+        url = "http://127.0.0.1:%d/" % s["panelPort"]
+        if sc("is-active", PANEL_UNIT)[1].splitlines()[-1:] != ["active"]:
+            sc("start", PANEL_UNIT)
+        print(url)
+        if has_display() and shutil.which("xdg-open"):
+            subprocess.Popen(["xdg-open", url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        else:
+            print("Bu kompyuterda ish stoli yo'q. Boshqa kompyuterdan: ssh -L %d:127.0.0.1:%d FOYDALANUVCHI@SERVER, keyin shu manzilni oching." % (s["panelPort"], s["panelPort"]))
+    elif c == "log":
+        os.execvp("tail", ["tail", "-n", "60", "-f", LOG])
+    else:
+        raise Fail("Noma'lum buyruq: %s. Yordam: oflayn-ai help" % c)
+
+
+# ---------------- brauzerdagi panel ----------------
+OP = {"text": None, "error": None, "downloading": False, "note": None}
+OP_LOCK = threading.Lock()
+
+
+def meter(name):
+    last = [0.0]
+
+    def report(what, done, total):
+        if total <= 0 or time.time() - last[0] < 0.4:
+            return
+        last[0] = time.time()
+        OP["text"] = "%s: %s" % (name, "%.1f / %.1f GB" % (done / GB, total / GB) if total >= GB else "%d%%" % (100 * done // total))
+    return report
+
+
+def run_op(title, fn, downloading=False):
+    with OP_LOCK:
+        if OP["text"]:
+            return False
+        OP.update(text=title, error=None, note=None, downloading=downloading)
+    CANCEL.clear()
+
+    def work():
+        try:
+            OP["note"] = fn()
+        except Cancelled:
+            pass
+        except Fail as e:
+            OP["error"] = str(e)
+        except Exception as e:                      # panel yiqilmasin
+            OP["error"] = "Kutilmagan xato: %r" % e
+        OP.update(text=None, downloading=False)
+    threading.Thread(target=work, daemon=True).start()
+    return True
+
+
+def panel_state():
+    s = load()
+    st = state(s)
+    title, detail, color = TEXT[st]
+    if st == "paused" and s["pausedUntil"] != "manual":
+        detail = "Xotira bo'sh. Soat %s da o'zi yonadi" % s["pausedUntil"][11:]
+    err, note = OP["error"], OP["note"]
+    OP["error"] = OP["note"] = None
+    total, avail = meminfo()
+    return {"state": st, "title": OP["text"] or title, "detail": "Biroz kuting" if OP["text"] else detail, "color": "amber" if OP["text"] else color,
+            "busy": bool(OP["text"]), "downloading": OP["downloading"], "error": err, "note": note, "version": VERSION,
+            "speed": "%.0f token/s" % LAST_SPEED[0] if LAST_SPEED[0] else "-", "vram": vram_text(), "ram": "%.1f / %.0f GB" % (avail, total),
+            "context": s["context"], "sleep": s["sleepMinutes"], "thinking": s["thinking"], "model": current_model(s), "browser": s["browser"],
+            "autostart": autostart(), "models": [{"title": v["title"], "have": have(v), "need": human(missing(v))} for v in MODELS],
+            "url": "http://%s:%d" % (s["host"], s["port"]), "alias": s["alias"], "strata": os.path.exists(strata_path()), "desktop": has_display()}
+
+
+def panel_do(b):
+    s, a = load(), b.get("action")
+    if a == "cancel":
+        CANCEL.set()
+        return
+    if a == "start":
+        run_op("Yoqilmoqda", lambda: start(s))
+    elif a == "stop":
+        run_op("To'xtatilmoqda", lambda: stop(s))
+    elif a == "pause":
+        run_op("Pauza qilinmoqda", lambda: stop(s, int(b.get("minutes", 0))))
+    elif a == "restart":
+        run_op("Qayta yoqilmoqda", lambda: (stop(s), start(s)) and None)
+    elif a == "download":
+        v = MODELS[int(b["model"])]
+        if free_disk() < missing(v) + 2 * GB:
+            raise Fail("Diskda joy yetmaydi: %s kerak." % human(missing(v)))
+        run_op("Model yuklanmoqda", lambda: download_model(v, meter("Yuklanmoqda")) or "Model yuklandi. Unga o'tish uchun \"Saqlash\"ni bosing.", True)
+    elif a == "save":
+        n = int(b["model"])
+        if n >= 0 and not have(MODELS[n]):
+            raise Fail("Bu model hali yuklanmagan.")
+        if int(b["context"]) not in CTX_VALUES or int(b["sleep"]) not in SLEEP_VALUES:
+            raise Fail("Noto'g'ri qiymat.")
+        s.update(context=int(b["context"]), sleepMinutes=int(b["sleep"]), thinking=bool(b["thinking"]))
+        if n >= 0:
+            use_model(s, n)
+        save(s)
+        run_op("Yangi sozlama qo'llanmoqda", lambda: restart_if_active(s))
+    elif a == "autostart":
+        OP["note"] = autostart(bool(b["on"])) or None
+    elif a == "browser":
+        run_op("Brauzer vositasi yuklanmoqda", lambda: set_browser(s, b.get("mode", ""), meter("Brauzer vositasi")))
+    elif a == "strata":
+        if os.path.exists(strata_path()):
+            open_strata()
+        else:
+            run_op("Strata yuklanmoqda", lambda: install_strata(meter("Strata")) or "Strata o'rnatildi: " + strata_path(), True)
+    else:
+        raise Fail("Noma'lum amal.")
+
+
+class Handler(BaseHTTPRequestHandler):
+    token = ""
+
+    def log_message(self, *a):
+        pass
+
+    def reply(self, code, body, ctype="application/json"):
+        data = body if isinstance(body, bytes) else json.dumps(body).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", ctype + "; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Frame-Options", "DENY")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def allowed(self, need_token):
+        # Boshqa saytlar bu panelga buyruq bera olmasligi uchun: manzil faqat lokal, buyruqlarda maxfiy belgi
+        host = (self.headers.get("Host") or "").rsplit(":", 1)[0]
+        if host not in ("127.0.0.1", "localhost"):
+            return False
+        return not need_token or secrets.compare_digest(self.headers.get("X-Token") or "", self.token)
+
+    def do_GET(self):
+        if self.path == "/" and self.allowed(False):
+            return self.reply(200, PAGE.replace("__TOKEN__", self.token).encode(), "text/html")
+        if self.path == "/api/state" and self.allowed(True):
+            return self.reply(200, panel_state())
+        self.reply(403 if self.path.startswith("/api/") or self.path == "/" else 404, {"error": "Ruxsat yo'q"})
+
+    def do_POST(self):
+        if self.path != "/api/do" or not self.allowed(True):
+            return self.reply(403, {"error": "Ruxsat yo'q"})
+        try:
+            body = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 65536)) or b"{}")
+            if OP["text"] and body.get("action") not in ("cancel", "autostart"):
+                raise Fail("Oldingi amal tugashini kuting.")
+            panel_do(body)
+            self.reply(200, {"ok": True})
+        except Fail as e:
+            self.reply(200, {"error": str(e)})
+        except (ValueError, KeyError, TypeError, IndexError):
+            self.reply(400, {"error": "Noto'g'ri so'rov"})
+
+
+def panel(s):
+    if not s["token"]:
+        s["token"] = secrets.token_urlsafe(24)
+        save(s)
+    Handler.token = s["token"]
+    ThreadingHTTPServer(("127.0.0.1", s["panelPort"]), Handler).serve_forever()
+
+
+PAGE = r"""<!doctype html><html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Oflayn AI</title>
+<style>
+:root{--bg:#16181d;--card:#20232a;--btn:#323640;--text:#eaecf0;--muted:#a0a7b3;--green:#1e8a62;--blue:#569cff;--amber:#f0b23e;--red:#e85c5c;--grey:#787e8a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.4 system-ui,"Segoe UI",sans-serif}
+main{max-width:480px;margin:0 auto;padding:16px}.card{background:var(--card);border-radius:6px;padding:16px 18px;margin-bottom:12px}
+h1{font-size:22px;margin:0;font-weight:600;display:flex;align-items:center;gap:10px}h2{font-size:16px;margin:0 0 12px;font-weight:600}
+.dot{width:16px;height:16px;border-radius:50%;flex:none;background:var(--grey)}.muted{color:var(--muted);font-size:13.5px}.detail{margin:4px 0 14px 26px}
+.stats{display:grid;grid-template-columns:1fr 1.2fr 1fr;gap:8px;margin-bottom:16px}.stats b{display:block;font-size:16px;font-weight:600}
+.row{display:flex;gap:6px;flex-wrap:wrap}.row>*{flex:1}
+button{background:var(--btn);color:#fff;border:0;border-radius:4px;padding:10px 8px;font:600 14px system-ui,sans-serif;cursor:pointer;min-width:0}
+button:hover{filter:brightness(1.15)}button:disabled{background:#26292f;color:#686e7a;cursor:default;filter:none}button.go{background:var(--green)}
+label.f{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0}select{background:var(--btn);color:var(--text);border:0;border-radius:4px;padding:7px 8px;font:14px system-ui,sans-serif;max-width:62%;min-width:0;flex:1}
+label.c{display:flex;align-items:center;gap:8px;margin:8px 0}code{display:block;background:#101216;padding:9px 10px;border-radius:4px;font:13px ui-monospace,monospace;overflow-wrap:anywhere;margin-top:8px;user-select:all}
+footer{display:flex;justify-content:space-between;align-items:center;gap:8px}#msg{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#323640;padding:10px 16px;border-radius:6px;max-width:92%;display:none;box-shadow:0 4px 18px #0008}
+</style></head><body><main>
+<div class="card"><h1><span class="dot" id="dot"></span><span id="title">Tekshirilmoqda</span></h1><div class="muted detail" id="detail"></div>
+<div class="stats"><div><span class="muted">O'rtacha tezlik</span><b id="speed">-</b></div><div><span class="muted">Videokarta xotirasi</span><b id="vram">-</b></div><div><span class="muted">Bo'sh RAM</span><b id="ram">-</b></div></div>
+<div class="row"><button class="go" id="bStart">Yoqish</button><select id="pause" style="max-width:none;padding:10px 6px;font-weight:600"><option value="">Pauza</option><option value="30">30 daqiqaga</option><option value="60">1 soatga</option><option value="120">2 soatga</option><option value="0">O'zim davom ettirguncha</option></select><button id="bStop">To'xtatish</button><button id="bRestart">Qayta yoqish</button></div></div>
+<div class="card"><h2>Ishlatish</h2><div class="muted">Claude Code'ni shu model bilan ochish uchun terminalda yozing:</div><code>oflayn-ai claude</code>
+<div class="muted" style="margin-top:12px">Boshqa dasturlar uchun manzil (OpenAI va Anthropic API), model nomi <span id="alias"></span>:</div><code id="url"></code>
+<div class="row" style="margin-top:12px"><button id="bChat">Brauzerda chat</button></div></div>
+<div class="card"><label class="f" style="margin-top:0">Brauzerni boshqarish<select id="browser"><option value="">O'chiq</option><option value="clean">Alohida toza oyna (tavsiya)</option><option value="own">O'z brauzerim</option></select></label><div class="muted" id="browserNote"></div></div>
+<div class="card"><h2>Model sozlamalari</h2>
+<label class="f">Model<select id="model" style="max-width:76%"></select></label>
+<label class="f">Kontekst hajmi<select id="context"><option value="32768">32 ming token</option><option value="65536">64 ming token (tavsiya)</option><option value="98304">96 ming token (sekinroq)</option></select></label>
+<label class="f">Ishlatilmasa, uxlasin<select id="sleep"><option value="10">10 daqiqadan keyin</option><option value="30">30 daqiqadan keyin</option><option value="60">1 soatdan keyin</option><option value="120">2 soatdan keyin</option><option value="0">Hech qachon</option></select></label>
+<footer><label class="c"><input type="checkbox" id="thinking">Javobdan oldin o'ylasin (sekinroq)</label><button id="bSave" style="padding:8px 18px">Saqlash</button></footer></div>
+<div class="card"><label class="c" style="margin:0"><input type="checkbox" id="autostart">Model kompyuter bilan birga yonsin</label></div>
+<footer><button id="bStrata" style="padding:8px 18px">Strata</button><span class="muted" id="ver"></span></footer></main><div id="msg"></div>
+<script>
+const T="__TOKEN__",$=i=>document.getElementById(i);let S=null,dirty=false,msgT=0;
+const C={green:"#1e8a62",blue:"#569cff",amber:"#f0b23e",red:"#e85c5c",grey:"#787e8a"};
+function msg(t){const m=$("msg");m.textContent=t;m.style.display="block";clearTimeout(msgT);msgT=setTimeout(()=>m.style.display="none",9000)}
+async function api(body){try{const r=await fetch(body?"/api/do":"/api/state",{method:body?"POST":"GET",headers:{"X-Token":T,"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});return await r.json()}catch(e){return{error:"Panel javob bermayapti"}}}
+async function act(body){const r=await api(body);if(r.error)msg(r.error);await tick()}
+function okBusy(){return!S||S.state!=="busy"||confirm("Model hozir javob beryapti. To'xtatilsa, bu javob yo'qoladi.\n\nDavom etilsinmi?")}
+function fill(){if(dirty)return;const m=$("model");m.innerHTML="";S.models.forEach((v,i)=>{const o=document.createElement("option");o.value=i;o.textContent=v.title+(v.have?"":"  (yuklanadi)");m.appendChild(o)});m.value=S.model;$("context").value=S.context;$("sleep").value=S.sleep;$("thinking").checked=S.thinking}
+function changed(){return S&&($("model").value!=S.model||$("context").value!=S.context||$("sleep").value!=S.sleep||$("thinking").checked!=S.thinking)}
+function render(){const off=S.state==="stopped"||S.state==="paused",known=S.state!=="none",port=S.state==="port",idle=!S.busy,active=known&&!off&&!port;
+$("dot").style.background=C[S.color];$("title").textContent=S.title;$("detail").textContent=S.detail;$("speed").textContent=S.speed;$("vram").textContent=S.vram;$("ram").textContent=S.ram;
+$("bStart").textContent=S.state==="paused"?"Davom etish":"Yoqish";$("bStart").disabled=!(idle&&off);$("pause").disabled=!(idle&&active);$("bStop").disabled=!(idle&&known&&S.state!=="stopped");$("bRestart").disabled=!(idle&&active);
+$("url").textContent=S.url;$("alias").textContent=S.alias;$("bChat").disabled=!active;$("browser").disabled=!idle;if(document.activeElement!==$("browser"))$("browser").value=S.browser;
+$("browserNote").textContent=S.browser==="clean"?"Toza oyna ochiladi, akkauntlaringizga kirilmaydi":S.browser==="own"?"Brauzeringizdagi akkauntlar bilan ishlaydi. \"Playwright Extension\" kengaytmasi kerak":"Claude Code sayt ocha olishi uchun yoqing";
+$("autostart").checked=S.autostart;$("bSave").textContent=S.downloading?"Bekor qilish":"Saqlash";$("bSave").disabled=!(S.downloading||idle&&changed());["model","context","sleep","thinking"].forEach(i=>$(i).disabled=!idle);
+$("bStrata").disabled=!idle||(S.strata&&!S.desktop);$("ver").textContent="Oflayn AI "+S.version;fill()}
+async function tick(){const r=await api();if(r.error&&!r.state){$("title").textContent="Panel javob bermayapti";return}S=r;if(r.error)msg(r.error);if(r.note)msg(r.note);if(!changed())dirty=false;render()}
+$("bStart").onclick=()=>act({action:"start"});$("bStop").onclick=()=>okBusy()&&act({action:"stop"});$("bRestart").onclick=()=>okBusy()&&act({action:"restart"});
+$("pause").onchange=e=>{const v=e.target.value;e.target.value="";if(v!==""&&okBusy())act({action:"pause",minutes:+v})};
+$("bChat").onclick=()=>window.open(S.url.replace("0.0.0.0","127.0.0.1"),"_blank","noopener");
+["model","context","sleep","thinking"].forEach(i=>$(i).onchange=()=>{dirty=true;render()});
+$("bSave").onclick=()=>{if(S.downloading)return act({action:"cancel"});const n=+$("model").value,v=S.models[n];
+if(n!=S.model&&!v.have){if(confirm(v.title+"\n\nInternetdan "+v.need+" yuklanadi. Yuklash paytida hozirgi model ishlayveradi, bekor qilsangiz yuklangan qismi saqlanadi.\n\nBoshlansinmi?"))act({action:"download",model:n});return}
+const active=!["stopped","paused","port","none"].includes(S.state);if(active&&!okBusy())return;dirty=false;act({action:"save",model:n,context:+$("context").value,sleep:+$("sleep").value,thinking:$("thinking").checked})};
+$("autostart").onchange=e=>act({action:"autostart",on:e.target.checked});
+$("browser").onchange=e=>{const v=e.target.value;if(v==="own"&&!confirm("Model brauzeringizda siz kirgan akkauntlar (pochta, bank) nomidan harakat qila oladi. Claude Code so'ragan har bir ruxsatni o'qib, keyin tasdiqlang.\n\nDavom etilsinmi?")){e.target.value=S.browser;return}act({action:"browser",mode:v})};
+$("bStrata").onclick=()=>{if(S.strata||confirm("Strata rasmiy manbadan (GitHub, 281 MB) yuklanadi.\n\nU alohida dastur: modellarini o'zi yuklaydi va videokartani o'zi band qiladi. Bu yerdagi model bilan bir vaqtda ishlatmang.\n\nYuklansinmi?"))act({action:"strata"})};
+tick();setInterval(tick,2000);
+</script></body></html>"""
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Fail as e:
+        done_line()
+        sys.exit("Xato: %s" % e)
+    except (Cancelled, KeyboardInterrupt):
+        done_line()
+        sys.exit("\nTo'xtatildi. Yuklangan qismi saqlandi, shu buyruqni qayta bersangiz davom etadi.")
