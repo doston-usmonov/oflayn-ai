@@ -163,3 +163,7 @@ linux/     oflayn-ai (o'rnatuvchi, buyruqlar va brauzer paneli)
 ## Ishlatilgan loyihalar
 
 [llama.cpp](https://github.com/ggml-org/llama.cpp), [Qwen4](https://huggingface.co/Qwen/Qwen4-35B-A3B), Gemma 4, [Playwright MCP](https://github.com/microsoft/playwright-mcp), [Strata](https://github.com/Niko1221/Strata). Modellarning o'z litsenziyalari bor.
+
+## Litsenziya
+
+[MIT](LICENSE). Yuklanadigan modellar va dasturlarning o'z litsenziyalari bor.
