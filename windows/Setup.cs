@@ -55,21 +55,21 @@ public static class Catalog
 
     public static readonly Variant[] Models =
     {
-        new Variant { Title = "Qwen4 35B - Q4, 36 GB", Note = "Eng yaxshi javob sifati", Need = 25, Context = 65536, Alias = Q, Mm = Mmproj, Files = new[] {
+        new Variant { Title = "Qwen4 35B - Q4, 36 GB", Note = Lang.T("Eng yaxshi javob sifati"), Need = 25, Context = 65536, Alias = Q, Mm = Mmproj, Files = new[] {
             new Item(Lm + "Qwen4-35B-A3B-Q4_K_M.gguf", 36078191840, "f471cd0986419792f35f7f8459f710490375c91eec7960a3a72bbde8fd50b88b") } },
-        new Variant { Title = "Qwen4 35B - Q3, 29 GB", Note = "Sifati biroz pastroq, xotira kamroq kerak", Need = 19, Context = 32768, Alias = Q, Mm = Mmproj, Files = new[] {
+        new Variant { Title = "Qwen4 35B - Q3, 29 GB", Note = Lang.T("Sifati biroz pastroq, xotira kamroq kerak"), Need = 19, Context = 32768, Alias = Q, Mm = Mmproj, Files = new[] {
             new Item(Un + "UD-IQ3_XXS/Qwen4-35B-A3B-UD-IQ3_XXS-00001-of-00002.gguf", 17214963808, "baf836c679dd4613b4a91948a70e9aa7ca7ce4f5195083f9e46b60b6c0cd9f30"),
             new Item(Un + "UD-IQ3_XXS/Qwen4-35B-A3B-UD-IQ3_XXS-00002-of-00002.gguf", 11520258240, Shard2) } },
-        new Variant { Title = "Qwen4 35B - Q2, 23 GB", Note = "Kuchsizroq kompyuterlar uchun, xatosi ko'proq", Need = 14, Context = 32768, Alias = Q, Mm = Mmproj, Files = new[] {
+        new Variant { Title = "Qwen4 35B - Q2, 23 GB", Note = Lang.T("Kuchsizroq kompyuterlar uchun, xatosi ko'proq"), Need = 14, Context = 32768, Alias = Q, Mm = Mmproj, Files = new[] {
             new Item(Un + "UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf", 11876524128, "a3279790ac5ed52479275f9d7877f473f98261620541184d51a46d4414e2cc3b"),
             new Item(Un + "UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-00002-of-00002.gguf", 11520258240, Shard2) } },
-        Gemma("31B", "Gemma 4 31B - Q4, 20 GB", "Google modeli, eng kattasi", 22, "67a72ce462184ca84e9531dfe657ee73b4ecc89d",
+        Gemma("31B", "Gemma 4 31B - Q4, 20 GB", Lang.T("Google modeli, eng kattasi"), 22, "67a72ce462184ca84e9531dfe657ee73b4ecc89d",
             18687063904, "8f3479643461601703f717931e399cc440dbd5ada598c025d6296c8165d94be9", 1200725984, "5e32614a9cdeaf6e30c2f316f0ded1b8edfad1aed1150611fd0b7e0ce36d56af"),
-        Gemma("26B-A4B", "Gemma 4 26B-A4B - Q4, 18 GB", "Google modeli, tez ishlaydigan turi", 20, "f6e6747823b2912661935db7e0009287c4838073",
+        Gemma("26B-A4B", "Gemma 4 26B-A4B - Q4, 18 GB", Lang.T("Google modeli, tez ishlaydigan turi"), 20, "f6e6747823b2912661935db7e0009287c4838073",
             16796017248, "e19514d9541344001cb7c8eaf88704b8bf2e5d8f4e9aac12402eed360cffdfc4", 1194827744, "85f81a6a844d2f63c0fa64fa0899758429df791adb3886cdf09974d7429d0a3e"),
-        Gemma("12B", "Gemma 4 12B - Q4, 7.6 GB", "Google modeli, o'rtacha kompyuterlar uchun", 10, "40b870babe39398ce917bbf4b4ff9b5a1f12710e",
+        Gemma("12B", "Gemma 4 12B - Q4, 7.6 GB", Lang.T("Google modeli, o'rtacha kompyuterlar uchun"), 10, "40b870babe39398ce917bbf4b4ff9b5a1f12710e",
             7381382944, "95d83ba36642b1f385fb906b5962a71763361be3bac930a709945f72d97473f8", 175115296, "7fd884a5f7d9ee60f6b88e5b51287151e547454b2b60a4a6270bb5434310ad0e"),
-        Gemma("E4B", "Gemma 4 E4B - Q4, 6.3 GB", "Google modeli, eng yengili", 7, "99210a71094c6aa8559f764e0cadedd7d89de94d",
+        Gemma("E4B", "Gemma 4 E4B - Q4, 6.3 GB", Lang.T("Google modeli, eng yengili"), 7, "99210a71094c6aa8559f764e0cadedd7d89de94d",
             5335291936, "0ffb122c8b6921f13cbc34186e052524d0b5803b17f4867b7197a561400b3770", 991551840, "bdfc4935857658dfdc8d1adebfa3897c2fec8b3323410f4f73ade36d6efa02be")
     };
 
@@ -128,7 +128,7 @@ public static class Catalog
 
 public class Hardware
 {
-    public string Gpu = "topilmadi (protsessorda ishlaydi)", Engine = "cpu";
+    public string Gpu = Lang.T("topilmadi (protsessorda ishlaydi)"), Engine = "cpu";
     public double Vram, Ram;
     public bool X64 = true;
 
@@ -171,7 +171,7 @@ public class Hardware
                         if (m == null) continue;
                         double gb = Convert.ToInt64(m) / 1073741824.0;
                         if (gb < 3.5 || gb <= h.Vram) continue;       // ichki (integratsiyalangan) videokartalar hisobga olinmaydi
-                        h.Vram = gb; h.Gpu = (g.GetValue("DriverDesc") ?? "Videokarta").ToString(); h.Engine = "vulkan";
+                        h.Vram = gb; h.Gpu = (g.GetValue("DriverDesc") ?? Lang.T("Videokarta")).ToString(); h.Engine = "vulkan";
                     }
                 }
         }
@@ -244,7 +244,7 @@ public static class Downloader
                     {
                         f.Write(buf, 0, n);
                         have += n;
-                        report("Yuklanmoqda: " + it.Name, have, it.Size);
+                        report(Lang.T("Yuklanmoqda: ") + it.Name, have, it.Size);
                         if (Cancel) break;
                     }
                 }
@@ -253,24 +253,24 @@ public static class Downloader
             {
                 HttpWebResponse r = e.Response as HttpWebResponse;
                 int code = r == null ? 0 : (int)r.StatusCode;
-                if (code >= 400 && code < 500 && code != 408 && code != 429) throw new Exception("Server faylni bermadi (" + code + "): " + it.Name);
+                if (code >= 400 && code < 500 && code != 408 && code != 429) throw new Exception(string.Format(Lang.T("Server faylni bermadi ({0}): {1}"), code, it.Name));
             }
             catch (IOException e)
             {
-                if ((e.HResult & 0xFFFF) == 112 || (e.HResult & 0xFFFF) == 39) throw new Exception("Diskda joy tugadi.");
+                if ((e.HResult & 0xFFFF) == 112 || (e.HResult & 0xFFFF) == 39) throw new Exception(Lang.T("Diskda joy tugadi."));
             }
             Check();
             long now = File.Exists(part) ? new FileInfo(part).Length : 0;
             if (now == it.Size) continue;
             fails = now > before ? 1 : fails + 1;
-            if (fails > 40) throw new Exception("Internetga ulanib bo'lmadi. Aloqani tekshirib, \"Davom ettirish\"ni bosing.");
-            report("Aloqa uzildi, qayta ulanmoqda", now, it.Size);
+            if (fails > 40) throw new Exception(Lang.T("Internetga ulanib bo'lmadi. Aloqani tekshirib, \"Davom ettirish\"ni bosing."));
+            report(Lang.T("Aloqa uzildi, qayta ulanmoqda"), now, it.Size);
             for (int i = 0; i < Math.Min(30, 2 * fails) * 5; i++) { Check(); Thread.Sleep(200); }
         }
-        if (!HashOk(part, it.Sha, "Tekshirilmoqda: " + it.Name, report))
+        if (!HashOk(part, it.Sha, Lang.T("Tekshirilmoqda: ") + it.Name, report))
         {
             File.Delete(part);
-            throw new Exception("Fayl buzilib tushdi va o'chirildi: " + it.Name + ". Qayta urinib ko'ring.");
+            throw new Exception(string.Format(Lang.T("Fayl buzilib tushdi va o'chirildi: {0}. Qayta urinib ko'ring."), it.Name));
         }
         if (File.Exists(dest)) File.Delete(dest);
         File.Move(part, dest);
@@ -299,42 +299,51 @@ public class SetupForm : DarkForm
     public SetupForm()
     {
         SuspendLayout();
-        Text = "Oflayn AI - o'rnatish";
+        Text = Lang.T("Oflayn AI - o'rnatish");
         ClientSize = new Size(480, 534);
 
         Panel a = Card(16, 122);
-        L(a, "Lokal modelni o'rnatish", 18, 12, 410, 30, 14f, Ui.Text, true);
-        L(a, "Server va modelni shu kompyuterga yuklaydi va ulaydi", 19, 42, 410, 20, 9f, Ui.Muted, false);
-        L(a, "Videokarta:  " + hw.Gpu + (hw.Vram > 0 ? ", " + hw.Vram.ToString("0") + " GB" : ""), 18, 70, 412, 20, 9.5f, Ui.Text, false);
-        L(a, "RAM:  " + hw.Ram.ToString("0") + " GB", 18, 92, 412, 20, 9.5f, Ui.Text, false);
+        L(a, Lang.T("Lokal modelni o'rnatish"), 18, 12, 306, 30, 14f, Ui.Text, true);
+        ComboBox cLang = C(a, 330, 12, 100, Lang.T("Til"), Lang.Names);
+        cLang.SelectedIndex = Lang.Index;
+        cLang.SelectedIndexChanged += delegate
+        {
+            if (cLang.SelectedIndex == Lang.Index) return;
+            if (working) { cLang.SelectedIndex = Lang.Index; return; }
+            Program.Relaunch(Lang.Codes[cLang.SelectedIndex]);   // oyna tanlangan tilda qayta ochiladi
+            Close();
+        };
+        L(a, Lang.T("Server va modelni shu kompyuterga yuklaydi va ulaydi"), 19, 42, 410, 20, 9f, Ui.Muted, false);
+        L(a, Lang.T("Videokarta:  ") + hw.Gpu + (hw.Vram > 0 ? ", " + hw.Vram.ToString("0") + " GB" : ""), 18, 70, 412, 20, 9.5f, Ui.Text, false);
+        L(a, Lang.T("RAM:  ") + hw.Ram.ToString("0") + " GB", 18, 92, 412, 20, 9.5f, Ui.Text, false);
 
         Panel b = Card(150, 200);
-        L(b, "Model", 18, 14, 80, 22, 9.5f, Ui.Text, false);
+        L(b, Lang.T("Model"), 18, 14, 80, 22, 9.5f, Ui.Text, false);
         int best = -1;
         List<string> names = new List<string>();
         for (int i = 0; i < Catalog.Models.Length; i++)
         {
             if (best < 0 && hw.Usable >= Catalog.Models[i].Need) best = i;
-            names.Add(Catalog.Models[i].Title + (best == i ? " (tavsiya)" : ""));
+            names.Add(Catalog.Models[i].Title + (best == i ? Lang.T(" (tavsiya)") : ""));
         }
-        cModel = C(b, 110, 10, 320, "Model", names.ToArray());
+        cModel = C(b, 110, 10, 320, Lang.T("Model"), names.ToArray());
         lNote = L(b, "", 110, 42, 320, 20, 9f, Ui.Muted, false);
-        L(b, "Papka", 18, 78, 80, 22, 9.5f, Ui.Text, false);
+        L(b, Lang.T("Papka"), 18, 78, 80, 22, 9.5f, Ui.Text, false);
         lDir = L(b, "", 110, 78, 224, 20, 9.5f, Ui.Text, false);
-        bDir = B(b, "Tanlash", 350, 73, 80, 28, Ui.Btn, PickDir);
+        bDir = B(b, Lang.T("Tanlash"), 350, 73, 80, 28, Ui.Btn, PickDir);
         lSpace = L(b, "", 110, 104, 320, 20, 9f, Ui.Muted, false);
-        L(b, "Yuklashni istalgan payt to'xtatib, keyin davom ettirsa bo'ladi", 18, 140, 412, 20, 9f, Ui.Muted, false);
+        L(b, Lang.T("Yuklashni istalgan payt to'xtatib, keyin davom ettirsa bo'ladi"), 18, 140, 412, 20, 9f, Ui.Muted, false);
 
-        kStrata = K(b, "Strata dasturini ham o'rnatish (105 MB, alohida dastur)", 18, 166, 412);
+        kStrata = K(b, Lang.T("Strata dasturini ham o'rnatish (105 MB, alohida dastur)"), 18, 166, 412);
 
         Panel p = Card(362, 156);
-        lStep = L(p, "Tayyor", 18, 14, 412, 22, 10f, Ui.Text, true);
+        lStep = L(p, Lang.T("Tayyor"), 18, 14, 412, 22, 10f, Ui.Text, true);
         bar = new Panel();
         bar.SetBounds(18, 44, 412, 10); bar.BackColor = Ui.Btn;
         bar.Paint += delegate(object o, PaintEventArgs e) { using (SolidBrush s = new SolidBrush(Ui.Green)) e.Graphics.FillRectangle(s, 0, 0, (int)(bar.Width * part), bar.Height); };
         p.Controls.Add(bar);
         lEta = L(p, "", 18, 62, 412, 20, 9f, Ui.Muted, false);
-        bGo = B(p, "O'rnatish", 18, 98, 412, 40, Ui.Green, Go);
+        bGo = B(p, Lang.T("O'rnatish"), 18, 98, 412, 40, Ui.Green, Go);
 
         Finish();
 
@@ -347,13 +356,13 @@ public class SetupForm : DarkForm
                 {
                     dir = (string)k.GetValue("Dir", dir);
                     sel = Math.Max(0, Math.Min(Catalog.Models.Length - 1, (int)k.GetValue("Model", sel)));
-                    if (Directory.Exists(dir)) { bGo.Text = "Davom ettirish"; lStep.Text = "Yuklash yarim qolgan"; }
+                    if (Directory.Exists(dir)) { bGo.Text = Lang.T("Davom ettirish"); lStep.Text = Lang.T("Yuklash yarim qolgan"); }
                 }
         }
         catch { }
         cModel.SelectedIndexChanged += delegate { UpdateInfo(); };
         cModel.SelectedIndex = sel;
-        if (!hw.X64) { bGo.Enabled = false; lStep.Text = "Bu kompyuter protsessori (ARM) qo'llanmaydi"; }
+        if (!hw.X64) { bGo.Enabled = false; lStep.Text = Lang.T("Bu kompyuter protsessori (ARM) qo'llanmaydi"); }
     }
 
     Variant V { get { return Catalog.Models[cModel.SelectedIndex]; } }
@@ -379,11 +388,11 @@ public class SetupForm : DarkForm
     void UpdateInfo()
     {
         bool ok = hw.Usable >= V.Need;
-        lNote.Text = ok ? V.Note : "Xotira kam: juda sekin ishlashi mumkin";
+        lNote.Text = ok ? V.Note : Lang.T("Xotira kam: juda sekin ishlashi mumkin");
         lNote.ForeColor = ok ? Ui.Muted : Ui.Amber;
         lDir.Text = dir;
         long need = Missing(), free = Free();
-        lSpace.Text = "Kerak: " + Gb(need) + ", diskda bo'sh: " + Gb(free);
+        lSpace.Text = string.Format(Lang.T("Kerak: {0}, diskda bo'sh: {1}"), Gb(need), Gb(free));
         lSpace.ForeColor = free > need + (2L << 30) ? Ui.Muted : Ui.Red;
     }
     static string Gb(long n) { return (n / 1073741824.0).ToString("0.0") + " GB"; }
@@ -392,7 +401,7 @@ public class SetupForm : DarkForm
     {
         using (FolderBrowserDialog f = new FolderBrowserDialog())
         {
-            f.Description = "Qaysi papkaga o'rnatilsin? Ichida QwenLocal papkasi yaratiladi.";
+            f.Description = Lang.T("Qaysi papkaga o'rnatilsin? Ichida OflaynAI papkasi yaratiladi.");
             if (f.ShowDialog(this) != DialogResult.OK) return;
             string name = "OflaynAI" + Server.Suffix;
             dir = string.Equals(Path.GetFileName(f.SelectedPath), name, StringComparison.OrdinalIgnoreCase) ? f.SelectedPath : Path.Combine(f.SelectedPath, name);
@@ -402,13 +411,13 @@ public class SetupForm : DarkForm
 
     void Go()
     {
-        if (working) { Downloader.Cancel = true; bGo.Enabled = false; lStep.Text = "To'xtatilmoqda"; return; }
-        if (Free() < Missing() + (2L << 30)) { Msg("Diskda joy yetmaydi. Boshqa disk yoki yengilroq modelni tanlang.", MessageBoxIcon.Warning); return; }
-        if (hw.Usable < V.Need && MessageBox.Show(this, "Bu kompyuter xotirasi tanlangan model uchun kam. U juda sekin ishlashi yoki yonmasligi mumkin.\n\nBaribir o'rnatilsinmi?",
+        if (working) { Downloader.Cancel = true; bGo.Enabled = false; lStep.Text = Lang.T("To'xtatilmoqda"); return; }
+        if (Free() < Missing() + (2L << 30)) { Msg(Lang.T("Diskda joy yetmaydi. Boshqa disk yoki yengilroq modelni tanlang."), MessageBoxIcon.Warning); return; }
+        if (hw.Usable < V.Need && MessageBox.Show(this, Lang.T("Bu kompyuter xotirasi tanlangan model uchun kam. U juda sekin ishlashi yoki yonmasligi mumkin.\n\nBaribir o'rnatilsinmi?"),
             Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
         Downloader.Cancel = false;
         working = true;
-        bGo.Text = "To'xtatib turish";
+        bGo.Text = Lang.T("To'xtatib turish");
         cModel.Enabled = bDir.Enabled = false;
         Variant v = V;
         int index = cModel.SelectedIndex;
@@ -436,11 +445,11 @@ public class SetupForm : DarkForm
             Close();
             return;
         }
-        bGo.Text = "Davom ettirish";
+        bGo.Text = Lang.T("Davom ettirish");
         bGo.Enabled = cModel.Enabled = bDir.Enabled = kStrata.Enabled = true;
         lEta.Text = "";
-        if (err is OperationCanceledException) { lStep.Text = "To'xtatib turildi"; lEta.Text = "Yuklangan qismi saqlandi"; }
-        else { lStep.Text = "O'rnatish tugamadi"; Msg(err.Message, MessageBoxIcon.Error); }
+        if (err is OperationCanceledException) { lStep.Text = Lang.T("To'xtatib turildi"); lEta.Text = Lang.T("Yuklangan qismi saqlandi"); }
+        else { lStep.Text = Lang.T("O'rnatish tugamadi"); Msg(err.Message, MessageBoxIcon.Error); }
         UpdateInfo();
     }
 
@@ -466,7 +475,7 @@ public class SetupForm : DarkForm
             if (rate > 0)
             {
                 TimeSpan left = TimeSpan.FromSeconds((total - done) / rate);
-                eta += ",  " + (rate / 1048576).ToString("0.0") + " MB/s,  qoldi: " + (left.TotalHours >= 1 ? (int)left.TotalHours + " soat " + left.Minutes + " daq" : left.TotalMinutes >= 1 ? (int)left.TotalMinutes + " daq" : "1 daqiqadan kam");
+                eta += ",  " + (rate / 1048576).ToString("0.0") + Lang.T(" MB/s,  qoldi: ") + (left.TotalHours >= 1 ? string.Format(Lang.T("{0} soat {1} daq"), (int)left.TotalHours, left.Minutes) : left.TotalMinutes >= 1 ? string.Format(Lang.T("{0} daq"), (int)left.TotalMinutes) : Lang.T("1 daqiqadan kam"));
             }
         }
         BeginInvoke((MethodInvoker)delegate
@@ -493,11 +502,11 @@ public class SetupForm : DarkForm
     string Obtain(Item i, string folder, bool allowInPlace)
     {
         string f = allowInPlace ? InPlace(i) : null;
-        if (f != null && Downloader.HashOk(f, i.Sha, "Mavjud model tekshirilmoqda", Step)) return f;
+        if (f != null && Downloader.HashOk(f, i.Sha, Lang.T("Mavjud model tekshirilmoqda"), Step)) return f;
         string dest = Path.Combine(folder, i.Name);
         foreach (string src in new[] { Path.Combine(exeDir, i.Name), Path.Combine(exeDir, "models", i.Name) })
             if (!File.Exists(dest) && File.Exists(src) && !string.Equals(src, dest, StringComparison.OrdinalIgnoreCase) && new FileInfo(src).Length == i.Size)
-                Copy(src, dest + ".part", "Nusxalanmoqda: " + i.Name);
+                Copy(src, dest + ".part", Lang.T("Nusxalanmoqda: ") + i.Name);
         Downloader.Fetch(i, dest, Step);
         return dest;
     }
@@ -524,7 +533,7 @@ public class SetupForm : DarkForm
             foreach (ZipArchiveEntry e in z.Entries)
             {
                 string f = Path.GetFullPath(Path.Combine(root, e.FullName));
-                if (!f.StartsWith(root, StringComparison.OrdinalIgnoreCase)) throw new Exception("Arxivda noto'g'ri yo'l bor.");
+                if (!f.StartsWith(root, StringComparison.OrdinalIgnoreCase)) throw new Exception(Lang.T("Arxivda noto'g'ri yo'l bor."));
                 if (e.Name == "") { Directory.CreateDirectory(f); continue; }
                 Directory.CreateDirectory(Path.GetDirectoryName(f));
                 e.ExtractToFile(f, true);
@@ -541,14 +550,14 @@ public class SetupForm : DarkForm
     // Microsoft Visual C++ kutubxonasi: imzosi tekshirilib, Microsoft o'rnatuvchisi ochiladi (Windows ruxsat so'raydi)
     void InstallRuntime(string folder)
     {
-        Step("Microsoft Visual C++ kutubxonasi o'rnatilmoqda", 0, 0);
+        Step(Lang.T("Microsoft Visual C++ kutubxonasi o'rnatilmoqda"), 0, 0);
         string f = Path.Combine(folder, "vc_redist.x64.exe");
         using (WebClient w = new WebClient()) w.DownloadFile("https://aka.ms/vs/17/release/vc_redist.x64.exe", f);
         ProcessStartInfo c = new ProcessStartInfo("powershell.exe", "-NoProfile -Command \"$s = Get-AuthenticodeSignature -LiteralPath $env:QWEN_VC; if ($s.Status -eq 'Valid' -and $s.SignerCertificate.Subject -match 'O=Microsoft Corporation') { exit 0 } else { exit 1 }\"");
         c.UseShellExecute = false; c.CreateNoWindow = true; c.EnvironmentVariables["QWEN_VC"] = f;
-        using (Process p = Process.Start(c)) { p.WaitForExit(); if (p.ExitCode != 0) throw new Exception("Microsoft kutubxonasi imzosi tasdiqlanmadi."); }
+        using (Process p = Process.Start(c)) { p.WaitForExit(); if (p.ExitCode != 0) throw new Exception(Lang.T("Microsoft kutubxonasi imzosi tasdiqlanmadi.")); }
         using (Process p = Process.Start(f, "/install /passive /norestart")) p.WaitForExit();
-        if (!HasRuntime()) throw new Exception("Microsoft Visual C++ kutubxonasi o'rnatilmadi. Windows ruxsat so'raganda \"Ha\"ni bosing.");
+        if (!HasRuntime()) throw new Exception(Lang.T("Microsoft Visual C++ kutubxonasi o'rnatilmadi. Windows ruxsat so'raganda \"Ha\"ni bosing."));
     }
 
     static int FreePort()
@@ -556,7 +565,7 @@ public class SetupForm : DarkForm
         List<int> used = new List<int>();
         foreach (IPEndPoint e in IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners()) used.Add(e.Port);
         for (int p = 1234; p < 1300; p++) if (!used.Contains(p)) return p;
-        throw new Exception("Bo'sh port topilmadi.");
+        throw new Exception(Lang.T("Bo'sh port topilmadi."));
     }
 
     void Install(Variant v, int index)
@@ -573,9 +582,9 @@ public class SetupForm : DarkForm
         foreach (Item i in v.Files) { string f = Obtain(i, models, true); if (model == null) model = f; }
         string mm = Obtain(v.Mm, models, true);
 
-        Step("Server o'rnatilmoqda", 0, 0);
+        Step(Lang.T("Server o'rnatilmoqda"), 0, 0);
         foreach (string z in zips) Extract(z, dir);
-        if (!File.Exists(Path.Combine(dir, "llama-server.exe"))) throw new Exception("Arxivdan server chiqmadi.");
+        if (!File.Exists(Path.Combine(dir, "llama-server.exe"))) throw new Exception(Lang.T("Arxivdan server chiqmadi."));
         File.Copy(Application.ExecutablePath, Path.Combine(dir, Server.ExeName), true);
         Server.WriteRunner(dir);
         Settings s = new Settings();
@@ -583,7 +592,7 @@ public class SetupForm : DarkForm
         try { Browser.Install(dir, Step); s.browser = Browser.Clean; }
         catch (OperationCanceledException) { throw; }
         catch { }
-        s.context = v.Context; s.alias = v.Alias; s.modelFile = model; s.mmprojFile = mm; s.port = FreePort();
+        s.lang = Lang.Code; s.context = v.Context; s.alias = v.Alias; s.modelFile = model; s.mmprojFile = mm; s.port = FreePort();
         s.SaveTo(Path.Combine(dir, "settings.json"));
 
         Server.CreateServerTask(dir);
@@ -604,7 +613,7 @@ public class SetupForm : DarkForm
     {
         if (working && e.CloseReason == CloseReason.UserClosing)
         {
-            if (MessageBox.Show(this, "Yuklash to'xtatilsinmi? Yuklangan qismi saqlanadi, keyin davom ettirasiz.", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) { e.Cancel = true; return; }
+            if (MessageBox.Show(this, Lang.T("Yuklash to'xtatilsinmi? Yuklangan qismi saqlanadi, keyin davom ettirasiz."), Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) { e.Cancel = true; return; }
             Downloader.Cancel = true;
         }
         base.OnFormClosing(e);

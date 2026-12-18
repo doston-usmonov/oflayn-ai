@@ -20,6 +20,7 @@ Modelni yuklab olgandan keyin internet kerak emas. So'rovlaringiz kompyuterdan t
 - Claude Code'ni shu lokal model bilan ochish
 - Claude Code uchun brauzerni boshqarish vositasi (Playwright MCP)
 - [Strata](https://github.com/Niko1221/Strata) dasturini o'rnatish
+- Dastur uch tilda: o'zbekcha, inglizcha, ruscha
 
 ## Talablar
 
@@ -55,6 +56,8 @@ Hamma model rasm ham o'qiy oladi (mmproj fayli birga yuklanadi).
 3. Modelni va papkani tanlang (odatda `C:\Users\SIZ\OflaynAI`), **O'rnatish**ni bosing.
 4. Yuklash tugagach, panel ochiladi va model yonadi. Ish stolida **Oflayn AI** yorlig'i paydo bo'ladi.
 
+Til: o'rnatish oynasining yuqori o'ng burchagidagi va panel pastidagi ro'yxatdan tanlanadi (O'zbekcha, English, Русский). Tanlangach, oyna shu tilda qayta ochiladi; modelga tegilmaydi.
+
 Yangilash: yangi `OflaynAIOrnatish.exe` ni ishga tushiring. Model va sozlamalar saqlanadi, qayta yuklanmaydi.
 
 O'chirish:
@@ -73,6 +76,8 @@ python3 oflayn-ai install
 
 O'rnatuvchi model tanlatadi, hammasini `~/.local/share/oflayn-ai` papkasiga yuklaydi va `oflayn-ai` buyrug'ini `~/.local/bin` ga qo'yadi. Savolsiz o'rnatish: `python3 oflayn-ai install --model=7 --yes` (raqam yuqoridagi jadval tartibida).
 
+Til o'rnatish boshida so'raladi; `--lang=uz`, `--lang=en` yoki `--lang=ru` bilan oldindan bersa ham bo'ladi. Keyin `oflayn-ai set lang ru` yoki panel pastidagi ro'yxat orqali almashtiriladi.
+
 Boshqa papkaga o'rnatish: `OFLAYN_AI_HOME=/katta/disk/oflayn-ai python3 oflayn-ai install`
 
 ### Buyruqlar
@@ -86,6 +91,7 @@ Boshqa papkaga o'rnatish: `OFLAYN_AI_HOME=/katta/disk/oflayn-ai python3 oflayn-a
 | `oflayn-ai set context 65536` | Kontekst hajmi |
 | `oflayn-ai set sleep 30` | Necha daqiqadan keyin uxlasin (0 = hech qachon) |
 | `oflayn-ai set thinking on` | Javobdan oldin o'ylash |
+| `oflayn-ai set lang ru` | Dastur tili: `uz`, `en` yoki `ru` |
 | `oflayn-ai autostart on` | Kompyuter bilan birga yonish |
 | `oflayn-ai open` | Boshqaruv panelini brauzerda ochish |
 | `oflayn-ai claude [papka]` | Claude Code'ni shu model bilan ochish |
@@ -152,7 +158,7 @@ Linux versiyasi bitta Python fayl: `linux/oflayn-ai`, yig'ish kerak emas.
 ## Tuzilishi
 
 ```
-windows/   Server.cs (xizmat va sozlamalar), Setup.cs (katalog, yuklash, o'rnatish oynasi),
+windows/   Lang.cs (tillar), Server.cs (xizmat va sozlamalar), Setup.cs (katalog, yuklash, o'rnatish oynasi),
            Panel.cs (boshqaruv oynasi), Browser.cs, Strata.cs, start-server.ps1
 linux/     oflayn-ai (o'rnatuvchi, buyruqlar va brauzer paneli)
 ```

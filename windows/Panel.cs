@@ -12,7 +12,7 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Oflayn AI")]
 [assembly: AssemblyProduct("Oflayn AI")]
-[assembly: AssemblyVersion("1.6.0.0")]
+[assembly: AssemblyVersion("1.7.0.0")]
 
 public static class Ui
 {
@@ -152,55 +152,67 @@ public class MainForm : DarkForm
             using (SolidBrush b = new SolidBrush(dotColor)) e.Graphics.FillEllipse(b, 0, 0, dot.Width - 1, dot.Height - 1);
         };
         a.Controls.Add(dot);
-        lState = L(a, "Tekshirilmoqda", 42, 12, 390, 32, 15f, Ui.Text, true);
+        lState = L(a, Lang.T("Tekshirilmoqda"), 42, 12, 390, 32, 15f, Ui.Text, true);
         lDetail = L(a, "", 43, 44, 390, 22, 9.5f, Ui.Muted, false);
-        L(a, "O'rtacha tezlik", 18, 78, 135, 18, 8.5f, Ui.Muted, false);
-        L(a, "Videokarta xotirasi", 160, 78, 145, 18, 8.5f, Ui.Muted, false);
-        L(a, "Bo'sh RAM", 310, 78, 130, 18, 8.5f, Ui.Muted, false);
+        L(a, Lang.T("O'rtacha tezlik"), 18, 78, 135, 18, 8.5f, Ui.Muted, false);
+        L(a, Lang.T("Videokarta xotirasi"), 160, 78, 145, 18, 8.5f, Ui.Muted, false);
+        L(a, Lang.T("Bo'sh RAM"), 310, 78, 130, 18, 8.5f, Ui.Muted, false);
         lSpeed = L(a, "-", 18, 96, 138, 24, 11f, Ui.Text, true);
         lVram = L(a, "-", 160, 96, 148, 24, 11f, Ui.Text, true);
         lRam = L(a, "-", 310, 96, 135, 24, 11f, Ui.Text, true);
-        bStart = B(a, "Yoqish", 18, 138, 98, 38, Ui.Green, DoStart);
-        bPause = B(a, "Pauza", 122, 138, 98, 38, Ui.Btn, delegate { pauseMenu.Show(bPause, new Point(0, bPause.Height)); });
-        bStop = B(a, "To'xtatish", 226, 138, 98, 38, Ui.Btn, DoStop);
-        bRestart = B(a, "Qayta yoqish", 330, 138, 100, 38, Ui.Btn, DoRestart);
+        bStart = B(a, Lang.T("Yoqish"), 18, 138, 98, 38, Ui.Green, DoStart);
+        bPause = B(a, Lang.T("Pauza"), 122, 138, 98, 38, Ui.Btn, delegate { pauseMenu.Show(bPause, new Point(0, bPause.Height)); });
+        bStop = B(a, Lang.T("To'xtatish"), 226, 138, 98, 38, Ui.Btn, DoStop);
+        bRestart = B(a, Lang.T("Qayta yoqish"), 330, 138, 100, 38, Ui.Btn, DoRestart);
 
         // ishlatish
         Panel u = Card(222, 146);
-        L(u, "Ishlatish", 18, 10, 200, 22, 10.5f, Ui.Text, true);
-        bClaude = B(u, "Claude Code'ni ochish", 18, 40, 203, 38, Ui.Green, DoClaude);
-        bChat = B(u, "Brauzerda chat", 227, 40, 203, 38, Ui.Btn, DoChat);
+        L(u, Lang.T("Ishlatish"), 18, 10, 200, 22, 10.5f, Ui.Text, true);
+        bClaude = B(u, Lang.T("Claude Code'ni ochish"), 18, 40, 203, 38, Ui.Green, DoClaude);
+        bChat = B(u, Lang.T("Brauzerda chat"), 227, 40, 203, 38, Ui.Btn, DoChat);
         lFolder = L(u, "", 18, 91, 320, 20, 9f, Ui.Muted, false);
-        B(u, "Papka", 350, 86, 80, 28, Ui.Btn, PickFolder);
-        kCont = K(u, "Oldingi suhbatni davom ettirish", 18, 114, 300);
+        B(u, Lang.T("Papka"), 350, 86, 80, 28, Ui.Btn, PickFolder);
+        kCont = K(u, Lang.T("Oldingi suhbatni davom ettirish"), 18, 114, 300);
 
         // brauzer vositasi: keyingi ochiladigan Claude Code oynasidan kuchga kiradi
         Panel r = Card(380, 76);
-        L(r, "Brauzerni boshqarish", 18, 14, 190, 22, 9.5f, Ui.Text, false);
-        cBrowser = C(r, 218, 10, 212, "Brauzerni boshqarish", "O'chiq", "Alohida toza oyna (tavsiya)", "O'z brauzerim");
+        L(r, Lang.T("Brauzerni boshqarish"), 18, 14, 190, 22, 9.5f, Ui.Text, false);
+        cBrowser = C(r, 218, 10, 212, Lang.T("Brauzerni boshqarish"), Lang.T("O'chiq"), Lang.T("Alohida toza oyna (tavsiya)"), Lang.T("O'z brauzerim"));
         lBrowser = L(r, "", 18, 47, 412, 20, 8.5f, Ui.Muted, false);
-        bExt = B(r, "Kengaytma", 330, 41, 100, 28, Ui.Btn, delegate { try { Browser.OpenExtensionPage(); } catch (Exception e) { Error("Sahifa ochilmadi.", e); } });
+        bExt = B(r, Lang.T("Kengaytma"), 330, 41, 100, 28, Ui.Btn, delegate { try { Browser.OpenExtensionPage(); } catch (Exception e) { Error(Lang.T("Sahifa ochilmadi."), e); } });
 
         // model sozlamalari: saqlash tugmasi bilan
         Panel s = Card(468, 188);
-        L(s, "Model sozlamalari", 18, 10, 250, 22, 10.5f, Ui.Text, true);
-        L(s, "Model", 18, 44, 90, 22, 9.5f, Ui.Text, false);
-        cModel = C(s, 118, 40, 312, "Model");
-        L(s, "Kontekst hajmi", 18, 78, 190, 22, 9.5f, Ui.Text, false);
-        cCtx = C(s, 218, 74, 212, "Kontekst hajmi", "32 ming token", "64 ming token (tavsiya)", "96 ming token (sekinroq)");
-        L(s, "Ishlatilmasa, uxlasin", 18, 112, 190, 22, 9.5f, Ui.Text, false);
-        cSleep = C(s, 218, 108, 212, "Uxlash vaqti", "10 daqiqadan keyin", "30 daqiqadan keyin", "1 soatdan keyin", "2 soatdan keyin", "Hech qachon");
-        kThink = K(s, "Javobdan oldin o'ylasin (sekinroq)", 18, 147, 290);
-        bSave = B(s, "Saqlash", 330, 144, 100, 30, Ui.Btn, DoSave);
+        L(s, Lang.T("Model sozlamalari"), 18, 10, 250, 22, 10.5f, Ui.Text, true);
+        L(s, Lang.T("Model"), 18, 44, 90, 22, 9.5f, Ui.Text, false);
+        cModel = C(s, 118, 40, 312, Lang.T("Model"));
+        L(s, Lang.T("Kontekst hajmi"), 18, 78, 190, 22, 9.5f, Ui.Text, false);
+        cCtx = C(s, 218, 74, 212, Lang.T("Kontekst hajmi"), Lang.T("32 ming token"), Lang.T("64 ming token (tavsiya)"), Lang.T("96 ming token (sekinroq)"));
+        L(s, Lang.T("Ishlatilmasa, uxlasin"), 18, 112, 190, 22, 9.5f, Ui.Text, false);
+        cSleep = C(s, 218, 108, 212, Lang.T("Uxlash vaqti"), Lang.T("10 daqiqadan keyin"), Lang.T("30 daqiqadan keyin"), Lang.T("1 soatdan keyin"), Lang.T("2 soatdan keyin"), Lang.T("Hech qachon"));
+        kThink = K(s, Lang.T("Javobdan oldin o'ylasin (sekinroq)"), 18, 147, 290);
+        bSave = B(s, Lang.T("Saqlash"), 330, 144, 100, 30, Ui.Btn, DoSave);
 
         // avtomatik yonish: darhol kuchga kiradi
         Panel w = Card(668, 74);
-        kAutoServer = K(w, "Model Windows bilan birga yonsin", 18, 10, 410);
-        kAutoPanel = K(w, "Bu dastur Windows bilan birga yonsin", 18, 38, 410);
+        kAutoServer = K(w, Lang.T("Model Windows bilan birga yonsin"), 18, 10, 410);
+        kAutoPanel = K(w, Lang.T("Bu dastur Windows bilan birga yonsin"), 18, 38, 410);
 
-        B(this, "Server jurnali", 16, 754, 120, 30, Ui.Btn, OpenLog);
+        B(this, Lang.T("Server jurnali"), 16, 754, 120, 30, Ui.Btn, OpenLog);
         bStrata = B(this, "Strata", 142, 754, 86, 30, Ui.Btn, DoStrata);
-        L(this, "Yopilsa, soat yonida ishlaydi", 240, 760, 224, 20, 8.5f, Ui.Muted, false).TextAlign = ContentAlignment.TopRight;
+        ComboBox cLang = C(this, 364, 756, 100, Lang.T("Til"), Lang.Names);
+        cLang.SelectedIndex = Lang.Index;
+        cLang.SelectedIndexChanged += delegate
+        {
+            if (cLang.SelectedIndex == Lang.Index) return;
+            if (op != null) { cLang.SelectedIndex = Lang.Index; return; }
+            cfg.lang = Lang.Codes[cLang.SelectedIndex];
+            try { cfg.Save(); } catch (Exception e) { cLang.SelectedIndex = Lang.Index; Error(Lang.T("Sozlama saqlanmadi."), e); return; }
+            Program.Relaunch(null);                              // dastur yangi tilda qayta ochiladi, modelga tegilmaydi
+            reallyExit = true; closing = true;
+            tray.Visible = false;
+            Application.Exit();
+        };
 
         BuildMenus();
         Finish();
@@ -233,8 +245,8 @@ public class MainForm : DarkForm
     void BuildMenus()
     {
         pauseMenu = new ContextMenuStrip();
-        tPause = new ToolStripMenuItem("Pauza");
-        string[] names = { "30 daqiqaga", "1 soatga", "2 soatga", "O'zim davom ettirguncha" };
+        tPause = new ToolStripMenuItem(Lang.T("Pauza"));
+        string[] names = { Lang.T("30 daqiqaga"), Lang.T("1 soatga"), Lang.T("2 soatga"), Lang.T("O'zim davom ettirguncha") };
         int[] mins = { 30, 60, 120, 0 };
         for (int i = 0; i < names.Length; i++)
         {
@@ -242,13 +254,13 @@ public class MainForm : DarkForm
             pauseMenu.Items.Add(names[i], null, delegate { DoPause(m); });
             tPause.DropDownItems.Add(names[i], null, delegate { DoPause(m); });
         }
-        tStart = new ToolStripMenuItem("Yoqish", null, delegate { DoStart(); });
-        tStop = new ToolStripMenuItem("To'xtatish", null, delegate { DoStop(); });
-        tClaude = new ToolStripMenuItem("Claude Code'ni ochish", null, delegate { DoClaude(); });
+        tStart = new ToolStripMenuItem(Lang.T("Yoqish"), null, delegate { DoStart(); });
+        tStop = new ToolStripMenuItem(Lang.T("To'xtatish"), null, delegate { DoStop(); });
+        tClaude = new ToolStripMenuItem(Lang.T("Claude Code'ni ochish"), null, delegate { DoClaude(); });
         ContextMenuStrip t = new ContextMenuStrip();
-        t.Items.Add("Oynani ochish", null, delegate { ShowPanel(); });
+        t.Items.Add(Lang.T("Oynani ochish"), null, delegate { ShowPanel(); });
         t.Items.AddRange(new ToolStripItem[] { new ToolStripSeparator(), tStart, tPause, tStop, new ToolStripSeparator(), tClaude, new ToolStripSeparator() });
-        t.Items.Add("Dasturdan chiqish (model o'z holicha qoladi)", null, delegate { ExitApp(); });
+        t.Items.Add(Lang.T("Dasturdan chiqish (model o'z holicha qoladi)"), null, delegate { ExitApp(); });
         tray.ContextMenuStrip = t;
     }
 
@@ -265,7 +277,7 @@ public class MainForm : DarkForm
         ShowBrowser();
         if (string.IsNullOrEmpty(cfg.lastFolder) || !Directory.Exists(cfg.lastFolder))
             cfg.lastFolder = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        lFolder.Text = "Papka: " + cfg.lastFolder;
+        lFolder.Text = Lang.T("Papka: ") + cfg.lastFolder;
     }
 
     // Ro'yxatda yuklanmagan modellar belgilab ko'rsatiladi
@@ -274,7 +286,7 @@ public class MainForm : DarkForm
         bool old = filling;
         filling = true;
         cModel.Items.Clear();
-        foreach (Variant v in Catalog.Models) cModel.Items.Add(v.Title + (Catalog.Have(v, Server.Dir) ? "" : "  (yuklanadi)"));
+        foreach (Variant v in Catalog.Models) cModel.Items.Add(v.Title + (Catalog.Have(v, Server.Dir) ? "" : Lang.T("  (yuklanadi)")));
         cModel.SelectedIndex = select;
         filling = old;
     }
@@ -296,11 +308,11 @@ public class MainForm : DarkForm
     {
         if (op != null) return;
         string exe = Strata.Find();
-        if (exe != null) { try { Strata.Open(exe); } catch (Exception e) { Error("Strata ochilmadi.", e); } return; }
-        if (MessageBox.Show(this, "Strata bu kompyuterda yo'q. Rasmiy manbadan (GitHub, 105 MB) yuklanib, uning o'z o'rnatuvchisi ochiladi.\n\nStrata alohida dastur: modellarini o'zi yuklaydi va videokartani o'zi band qiladi. Shu sababli uni bu yerdagi model bilan bir vaqtda ishlatmang.\n\nYuklansinmi?",
+        if (exe != null) { try { Strata.Open(exe); } catch (Exception e) { Error(Lang.T("Strata ochilmadi."), e); } return; }
+        if (MessageBox.Show(this, Lang.T("Strata bu kompyuterda yo'q. Rasmiy manbadan (GitHub, 105 MB) yuklanib, uning o'z o'rnatuvchisi ochiladi.\n\nStrata alohida dastur: modellarini o'zi yuklaydi va videokartani o'zi band qiladi. Shu sababli uni bu yerdagi model bilan bir vaqtda ishlatmang.\n\nYuklansinmi?"),
             "Oflayn AI", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
         Downloader.Cancel = false;
-        Run("Strata yuklanmoqda", delegate { Strata.Install(Meter("Strata")); }, null);
+        Run(Lang.T("Strata yuklanmoqda"), delegate { Strata.Install(Meter("Strata")); }, null);
     }
 
     void ShowBrowser()
@@ -311,9 +323,9 @@ public class MainForm : DarkForm
         filling = old;
         bExt.Visible = cfg.browser == Browser.Own;
         lBrowser.Width = cfg.browser == Browser.Own ? bExt.Left - lBrowser.Left - 6 : bExt.Right - lBrowser.Left;
-        lBrowser.Text = cfg.browser == Browser.Clean ? Browser.Name + "'ning toza oynasi ochiladi, akkauntlaringizga kirilmaydi"
-            : cfg.browser == Browser.Own ? Browser.Name + "'dagi akkauntlaringiz bilan ishlaydi"
-            : "Claude Code sayt ocha olishi uchun yoqing";
+        lBrowser.Text = cfg.browser == Browser.Clean ? string.Format(Lang.T("{0}'ning toza oynasi ochiladi, akkauntlaringizga kirilmaydi"), Browser.Name)
+            : cfg.browser == Browser.Own ? string.Format(Lang.T("{0}'dagi akkauntlaringiz bilan ishlaydi"), Browser.Name)
+            : Lang.T("Claude Code sayt ocha olishi uchun yoqing");
     }
 
     void PickBrowser()
@@ -322,28 +334,28 @@ public class MainForm : DarkForm
         if (want == cfg.browser) return;
         if (op != null) { ShowBrowser(); return; }
         string ask = want == Browser.Own
-            ? "Model " + Browser.Name + "'da siz kirgan akkauntlar (pochta, HEMIS, bank) nomidan harakat qila oladi. Claude Code so'ragan har bir ruxsatni o'qib, keyin tasdiqlang.\n\nBuning uchun brauzerga Microsoft'ning \"Playwright Extension\" kengaytmasini o'zingiz o'rnatasiz, hozir uning sahifasi ochiladi."
+            ? string.Format(Lang.T("Model {0}'da siz kirgan akkauntlar (pochta, bank) nomidan harakat qila oladi. Claude Code so'ragan har bir ruxsatni o'qib, keyin tasdiqlang.\n\nBuning uchun brauzerga Microsoft'ning \"Playwright Extension\" kengaytmasini o'zingiz o'rnatasiz, hozir uning sahifasi ochiladi."), Browser.Name)
             : "";
-        if (want != Browser.Off && !Browser.Installed(Server.Dir)) ask += (ask == "" ? "" : "\n\n") + "Brauzer vositasi bu kompyuterda yo'q. Internetdan 100 MB yuklanadi.";
-        if (ask != "" && MessageBox.Show(this, ask + "\n\nDavom etilsinmi?", "Oflayn AI", MessageBoxButtons.YesNo, want == Browser.Own ? MessageBoxIcon.Warning : MessageBoxIcon.Question) != DialogResult.Yes) { ShowBrowser(); return; }
+        if (want != Browser.Off && !Browser.Installed(Server.Dir)) ask += (ask == "" ? "" : "\n\n") + Lang.T("Brauzer vositasi bu kompyuterda yo'q. Internetdan 100 MB yuklanadi.");
+        if (ask != "" && MessageBox.Show(this, ask + Lang.T("\n\nDavom etilsinmi?"), "Oflayn AI", MessageBoxButtons.YesNo, want == Browser.Own ? MessageBoxIcon.Warning : MessageBoxIcon.Question) != DialogResult.Yes) { ShowBrowser(); return; }
         Action done = delegate
         {
             cfg.browser = want;
             TrySave();
             ShowBrowser();
-            if (want == Browser.Own) try { Browser.OpenExtensionPage(); } catch (Exception e) { Error("Sahifa ochilmadi.", e); }
+            if (want == Browser.Own) try { Browser.OpenExtensionPage(); } catch (Exception e) { Error(Lang.T("Sahifa ochilmadi."), e); }
         };
         if (want == Browser.Off || Browser.Installed(Server.Dir)) { done(); return; }
         ShowBrowser();
         int last = 0;
-        Run("Brauzer vositasi yuklanmoqda", delegate
+        Run(Lang.T("Brauzer vositasi yuklanmoqda"), delegate
         {
             Browser.Install(Server.Dir, delegate(string what, long n, long total)
             {
                 int now = Environment.TickCount;
                 if (total <= 0 || now - last < 500) return;
                 last = now;
-                op = "Brauzer vositasi: " + (100 * n / total) + "%";
+                op = Lang.T("Brauzer vositasi: ") + (100 * n / total) + "%";
                 BeginInvoke((MethodInvoker)delegate { if (op != null) Render(); });
             });
         }, done);
@@ -351,10 +363,10 @@ public class MainForm : DarkForm
 
     void UpdateSave()
     {
-        bSave.Text = downloading ? "Bekor qilish" : "Saqlash";
+        bSave.Text = downloading ? Lang.T("Bekor qilish") : Lang.T("Saqlash");
         bSave.Enabled = downloading || op == null && (cModel.SelectedIndex != curModel || CtxVals[cCtx.SelectedIndex] != cfg.context || SleepVals[cSleep.SelectedIndex] != cfg.sleepMinutes || kThink.Checked != cfg.thinking);
     }
-    void TrySave() { try { cfg.Save(); } catch (Exception e) { Error("Sozlama saqlanmadi.", e); } }
+    void TrySave() { try { cfg.Save(); } catch (Exception e) { Error(Lang.T("Sozlama saqlanmadi."), e); } }
     void SetPause(string v) { cfg.pausedUntil = v; paused = v != ""; TrySave(); }
 
     // ---- fon kuzatuvi ----
@@ -402,19 +414,19 @@ public class MainForm : DarkForm
         Color c;
         switch (snap.State)
         {
-            case St.Ready: t = "Tayyor"; d = "Model xotirada, so'rov kutyapti"; c = Ui.Green; break;
-            case St.Busy: t = "Javob beryapti"; d = "Model hozir so'rov ustida ishlayapti"; c = Ui.Blue; break;
-            case St.Sleeping: t = "Uxlayapti"; d = "Xotira bo'sh. Birinchi so'rovda o'zi uyg'onadi"; c = Ui.Amber; break;
-            case St.Loading: t = "Yuklanmoqda"; d = "Odatda 10-30 soniya oladi"; c = Ui.Amber; break;
-            case St.Retrying: t = "Yoqilmoqda"; d = "Server ko'tarilmoqda"; c = Ui.Amber; break;
-            case St.Stopped: t = "To'xtatilgan"; d = "Ishlatish uchun \"Yoqish\"ni bosing"; c = Ui.Grey; break;
-            case St.Paused: t = "Pauzada"; d = PauseText(); c = Ui.Grey; break;
-            case St.PortTaken: t = Server.Port + "-port band"; d = "Boshqa dastur egallagan, masalan LM Studio"; c = Ui.Red; break;
-            default: t = "Tekshirilmoqda"; d = ""; c = Ui.Grey; break;
+            case St.Ready: t = Lang.T("Tayyor"); d = Lang.T("Model xotirada, so'rov kutyapti"); c = Ui.Green; break;
+            case St.Busy: t = Lang.T("Javob beryapti"); d = Lang.T("Model hozir so'rov ustida ishlayapti"); c = Ui.Blue; break;
+            case St.Sleeping: t = Lang.T("Uxlayapti"); d = Lang.T("Xotira bo'sh. Birinchi so'rovda o'zi uyg'onadi"); c = Ui.Amber; break;
+            case St.Loading: t = Lang.T("Yuklanmoqda"); d = Lang.T("Odatda 10-30 soniya oladi"); c = Ui.Amber; break;
+            case St.Retrying: t = Lang.T("Yoqilmoqda"); d = Lang.T("Server ko'tarilmoqda"); c = Ui.Amber; break;
+            case St.Stopped: t = Lang.T("To'xtatilgan"); d = Lang.T("Ishlatish uchun \"Yoqish\"ni bosing"); c = Ui.Grey; break;
+            case St.Paused: t = Lang.T("Pauzada"); d = PauseText(); c = Ui.Grey; break;
+            case St.PortTaken: t = string.Format(Lang.T("{0}-port band"), Server.Port); d = Lang.T("Boshqa dastur egallagan, masalan LM Studio"); c = Ui.Red; break;
+            default: t = Lang.T("Tekshirilmoqda"); d = ""; c = Ui.Grey; break;
         }
         if (notReadySince != DateTime.MinValue && (DateTime.Now - notReadySince).TotalSeconds > 120)
-        { t = "Server yonmayapti"; d = "Sababini \"Server jurnali\"dan ko'ring"; c = Ui.Red; }
-        if (op != null) { t = op; d = "Biroz kuting"; c = Ui.Amber; }
+        { t = Lang.T("Server yonmayapti"); d = Lang.T("Sababini \"Server jurnali\"dan ko'ring"); c = Ui.Red; }
+        if (op != null) { t = op; d = Lang.T("Biroz kuting"); c = Ui.Amber; }
         lState.Text = t;
         lDetail.Text = d;
         if (dotColor != c) { dotColor = c; dot.Invalidate(); tray.Icon = StateIcon(c); }
@@ -425,7 +437,7 @@ public class MainForm : DarkForm
 
         bool idle = op == null, known = snap.State != St.Unknown, port = snap.State == St.PortTaken, off = IsOff();
         bool active = known && !off && !port;
-        bStart.Text = tStart.Text = snap.State == St.Paused ? "Davom etish" : "Yoqish";
+        bStart.Text = tStart.Text = snap.State == St.Paused ? Lang.T("Davom etish") : Lang.T("Yoqish");
         bStart.Enabled = tStart.Enabled = idle && off;
         bPause.Enabled = tPause.Enabled = idle && active;
         bStop.Enabled = tStop.Enabled = idle && known && snap.State != St.Stopped;
@@ -440,7 +452,7 @@ public class MainForm : DarkForm
     string PauseText()
     {
         DateTime u;
-        return PauseEnd(out u) ? "Xotira bo'sh. Soat " + u.ToString("HH:mm") + " da o'zi yonadi" : "Xotira bo'sh. \"Davom etish\"ni kutyapti";
+        return PauseEnd(out u) ? string.Format(Lang.T("Xotira bo'sh. Soat {0} da o'zi yonadi"), u.ToString("HH:mm")) : Lang.T("Xotira bo'sh. \"Davom etish\"ni kutyapti");
     }
 
     // ---- amallar ----
@@ -466,7 +478,7 @@ public class MainForm : DarkForm
                 if (err == null && done != null) done();
                 Render();
                 wake.Set();
-                if (err != null && !(err is OperationCanceledException)) Error("Amal bajarilmadi.", err);
+                if (err != null && !(err is OperationCanceledException)) Error(Lang.T("Amal bajarilmadi."), err);
             });
         });
     }
@@ -478,17 +490,17 @@ public class MainForm : DarkForm
         {
             St s = Server.Read(false, false).State;
             if (s == St.Ready || s == St.Busy || s == St.Sleeping) return;
-            if (s == St.PortTaken) throw new Exception(Server.Port + "-portni boshqa dastur egallagan, masalan LM Studio. Uning serverini o'chiring.");
+            if (s == St.PortTaken) throw new Exception(string.Format(Lang.T("{0}-portni boshqa dastur egallagan, masalan LM Studio. Uning serverini o'chiring."), Server.Port));
             Thread.Sleep(1000);
         }
-        throw new Exception("Server 90 soniyada tayyor bo'lmadi. \"Server jurnali\"ni oching.");
+        throw new Exception(Lang.T("Server 90 soniyada tayyor bo'lmadi. \"Server jurnali\"ni oching."));
     }
 
     bool OkToInterrupt()
     {
         if (snap.State != St.Busy) return true;
         ShowPanel();
-        return MessageBox.Show(this, "Model hozir javob beryapti. To'xtatilsa, bu javob yo'qoladi.\n\nDavom etilsinmi?", "Oflayn AI",
+        return MessageBox.Show(this, Lang.T("Model hozir javob beryapti. To'xtatilsa, bu javob yo'qoladi.\n\nDavom etilsinmi?"), "Oflayn AI",
             MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
     }
 
@@ -497,18 +509,18 @@ public class MainForm : DarkForm
     {
         if (op != null) return;
         SetPause("");
-        Run("Yoqilmoqda", StartAndWait, then);
+        Run(Lang.T("Yoqilmoqda"), StartAndWait, then);
     }
     void DoStop()
     {
         if (op != null || !OkToInterrupt()) return;
         SetPause("");
-        Run("To'xtatilmoqda", Server.Stop, null);
+        Run(Lang.T("To'xtatilmoqda"), Server.Stop, null);
     }
     void DoPause(int minutes)
     {
         if (op != null || !OkToInterrupt()) return;
-        Run("Pauza qilinmoqda", Server.Stop, delegate
+        Run(Lang.T("Pauza qilinmoqda"), Server.Stop, delegate
         {
             SetPause(minutes == 0 ? "manual" : DateTime.Now.AddMinutes(minutes).ToString("o", CultureInfo.InvariantCulture));
             snap.State = St.Paused;
@@ -517,7 +529,7 @@ public class MainForm : DarkForm
     void DoRestart()
     {
         if (op != null || !OkToInterrupt()) return;
-        Run("Qayta yoqilmoqda", delegate { Server.Stop(); StartAndWait(); }, null);
+        Run(Lang.T("Qayta yoqilmoqda"), delegate { Server.Stop(); StartAndWait(); }, null);
     }
     void DoSave()
     {
@@ -529,24 +541,24 @@ public class MainForm : DarkForm
         {
             long need = Catalog.Missing(v, Server.Dir), free = 0;
             try { free = new DriveInfo(Path.GetPathRoot(Server.Dir)).AvailableFreeSpace; } catch { }
-            if (free < need + (2L << 30)) { MessageBox.Show(this, "Diskda joy yetmaydi: " + (need / 1073741824.0).ToString("0.0") + " GB kerak.", "Oflayn AI", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
-            if (MessageBox.Show(this, v.Title + "\n\nInternetdan " + (need / 1073741824.0).ToString("0.0") + " GB yuklanadi. Yuklash paytida hozirgi model ishlayveradi, bekor qilsangiz yuklangan qismi saqlanadi.\n\nBoshlansinmi?",
+            if (free < need + (2L << 30)) { MessageBox.Show(this, string.Format(Lang.T("Diskda joy yetmaydi: {0} GB kerak."), (need / 1073741824.0).ToString("0.0")), "Oflayn AI", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+            if (MessageBox.Show(this, v.Title + "\n\n" + string.Format(Lang.T("Internetdan {0} GB yuklanadi. Yuklash paytida hozirgi model ishlayveradi, bekor qilsangiz yuklangan qismi saqlanadi.\n\nBoshlansinmi?"), (need / 1073741824.0).ToString("0.0")),
                 "Oflayn AI", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             Downloader.Cancel = false;
-            Run("Model yuklanmoqda", delegate
+            Run(Lang.T("Model yuklanmoqda"), delegate
             {
                 downloading = true;
                 try
                 {
                     string m = Path.Combine(Server.Dir, "models");
                     Directory.CreateDirectory(m);
-                    foreach (Item i in Catalog.All(v)) if (Catalog.Locate(i, Server.Dir) == null) Downloader.Fetch(i, Path.Combine(m, i.Name), Meter("Yuklanmoqda"));
+                    foreach (Item i in Catalog.All(v)) if (Catalog.Locate(i, Server.Dir) == null) Downloader.Fetch(i, Path.Combine(m, i.Name), Meter(Lang.T("Yuklanmoqda")));
                 }
                 finally { downloading = false; }
             }, delegate
             {
                 FillModels(mi);
-                MessageBox.Show(this, "Model yuklandi. Unga o'tish uchun \"Saqlash\"ni bosing.", "Oflayn AI", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(this, Lang.T("Model yuklandi. Unga o'tish uchun \"Saqlash\"ni bosing."), "Oflayn AI", MessageBoxButtons.OK, MessageBoxIcon.Information);
             });
             return;
         }
@@ -564,7 +576,7 @@ public class MainForm : DarkForm
         }
         TrySave();
         UpdateSave();
-        if (active) Run("Yangi sozlama qo'llanmoqda", delegate { Server.Stop(); StartAndWait(); }, null);
+        if (active) Run(Lang.T("Yangi sozlama qo'llanmoqda"), delegate { Server.Stop(); StartAndWait(); }, null);
     }
 
     void DoClaude()
@@ -572,14 +584,14 @@ public class MainForm : DarkForm
         if (Server.FindClaude() == null)
         {
             ShowPanel();
-            if (MessageBox.Show(this, "Claude Code bu kompyuterda yo'q. Rasmiy manbadan (winget) o'rnatilsinmi?\n\nO'rnatilgach, shu tugmani yana bosing.", "Oflayn AI",
+            if (MessageBox.Show(this, Lang.T("Claude Code bu kompyuterda yo'q. Rasmiy manbadan (winget) o'rnatilsinmi?\n\nO'rnatilgach, shu tugmani yana bosing."), "Oflayn AI",
                 MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
-                try { Process.Start("powershell.exe", "-NoExit -Command \"winget install --id Anthropic.ClaudeCode --exact\""); } catch (Exception e) { Error("O'rnatuvchi ochilmadi.", e); }
+                try { Process.Start("powershell.exe", "-NoExit -Command \"winget install --id Anthropic.ClaudeCode --exact\""); } catch (Exception e) { Error(Lang.T("O'rnatuvchi ochilmadi."), e); }
             return;
         }
-        OpenWhenUp("Claude Code ochilmadi.", delegate { Server.OpenClaude(Server.Alias(cfg), cfg.lastFolder, cfg.continueChat, cfg.context, cfg.browser == Browser.Off ? null : Browser.WriteConfig(Server.Dir, cfg.browser)); });
+        OpenWhenUp(Lang.T("Claude Code ochilmadi."), delegate { Server.OpenClaude(Server.Alias(cfg), cfg.lastFolder, cfg.continueChat, cfg.context, cfg.browser == Browser.Off ? null : Browser.WriteConfig(Server.Dir, cfg.browser)); });
     }
-    void DoChat() { OpenWhenUp("Brauzer ochilmadi.", delegate { Process.Start(Server.Url); }); }
+    void DoChat() { OpenWhenUp(Lang.T("Brauzer ochilmadi."), delegate { Process.Start(Server.Url); }); }
     void OpenWhenUp(string fail, Action open)
     {
         Action safe = delegate { try { open(); } catch (Exception e) { Error(fail, e); } };
@@ -590,18 +602,18 @@ public class MainForm : DarkForm
     {
         using (FolderBrowserDialog f = new FolderBrowserDialog())
         {
-            f.Description = "Claude Code qaysi papkada ochilsin?";
+            f.Description = Lang.T("Claude Code qaysi papkada ochilsin?");
             f.SelectedPath = cfg.lastFolder;
             if (f.ShowDialog(this) != DialogResult.OK) return;
             cfg.lastFolder = f.SelectedPath;
-            lFolder.Text = "Papka: " + cfg.lastFolder;
+            lFolder.Text = Lang.T("Papka: ") + cfg.lastFolder;
             TrySave();
         }
     }
     void OpenLog()
     {
         if (File.Exists(Server.LogFile)) Process.Start("notepad.exe", "\"" + Server.LogFile + "\"");
-        else MessageBox.Show(this, "Jurnal hali yo'q.", "Oflayn AI");
+        else MessageBox.Show(this, Lang.T("Jurnal hali yo'q."), "Oflayn AI");
     }
     void ToggleAuto(CheckBox k, Action<bool> set)
     {
@@ -610,7 +622,7 @@ public class MainForm : DarkForm
         catch (Exception e)
         {
             filling = true; k.Checked = !k.Checked; filling = false;
-            Error("Avtomatik yonish o'zgarmadi.", e);
+            Error(Lang.T("Avtomatik yonish o'zgarmadi."), e);
         }
     }
     void Error(string head, Exception e) { MessageBox.Show(this, head + "\n\n" + e.Message, "Oflayn AI", MessageBoxButtons.OK, MessageBoxIcon.Error); }
@@ -629,7 +641,7 @@ public class MainForm : DarkForm
     void ExitApp()
     {
         DateTime u;
-        if (paused && PauseEnd(out u) && MessageBox.Show("Pauza tugaganda modelni shu dastur yoqadi. Chiqsangiz, model o'zi yonmaydi.\n\nChiqilsinmi?", "Oflayn AI",
+        if (paused && PauseEnd(out u) && MessageBox.Show(Lang.T("Pauza tugaganda modelni shu dastur yoqadi. Chiqsangiz, model o'zi yonmaydi.\n\nChiqilsinmi?"), "Oflayn AI",
             MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
         reallyExit = true; closing = true;
         tray.Visible = false;
@@ -657,7 +669,7 @@ public class MainForm : DarkForm
             {
                 cfg.trayHintShown = true;
                 TrySave();
-                tray.ShowBalloonTip(4000, "Oflayn AI", "Dastur shu yerda ishlayapti. Ochish uchun belgini bosing.", ToolTipIcon.Info);
+                tray.ShowBalloonTip(4000, "Oflayn AI", Lang.T("Dastur shu yerda ishlayapti. Ochish uchun belgini bosing."), ToolTipIcon.Info);
             }
             return;
         }
@@ -747,7 +759,7 @@ public static class Program
         try
         {
             if (Assembly.GetExecutingAssembly().GetName().Version > AssemblyName.GetAssemblyName(exe).Version &&
-                MessageBox.Show("Bu kompyuterda Oflayn AI bor. Yangi versiyaga almashtirilsinmi?\n\nModel va sozlamalar saqlanadi.", "Oflayn AI", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+                MessageBox.Show(Lang.T("Bu kompyuterda Oflayn AI bor. Yangi versiyaga almashtirilsinmi?\n\nModel va sozlamalar saqlanadi."), "Oflayn AI", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
             {
                 foreach (string n in new[] { "QwenPanel", "OflaynAI" })
                     foreach (Process p in Process.GetProcessesByName(n))
@@ -760,11 +772,30 @@ public static class Program
             i.UseShellExecute = false; i.WorkingDirectory = d;
             Process.Start(i).Dispose();
         }
-        catch (Exception e) { MessageBox.Show("Ochib bo'lmadi.\n\n" + e.Message, "Oflayn AI", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+        catch (Exception e) { MessageBox.Show(Lang.T("Ochib bo'lmadi.\n\n") + e.Message, "Oflayn AI", MessageBoxButtons.OK, MessageBoxIcon.Error); }
     }
+
+    static bool again;
+    static string againLang;
+    // Til almashganda: hozirgi nusxa yopilgach, dastur yangi tilda qayta ochiladi
+    public static void Relaunch(string lang) { again = true; againLang = lang; }
 
     [STAThread]
     public static void Main(string[] args)
+    {
+        Run(args);
+        if (!again) return;
+        try
+        {
+            ProcessStartInfo i = new ProcessStartInfo(Application.ExecutablePath);
+            i.UseShellExecute = false;
+            if (againLang != null) i.EnvironmentVariables["OFLAYN_LANG"] = againLang;
+            Process.Start(i).Dispose();
+        }
+        catch { }
+    }
+
+    static void Run(string[] args)
     {
         if (args.Length == 2 && args[0] == "--write-icon") { Art.WriteIco(args[1]); return; }
         Application.EnableVisualStyles();

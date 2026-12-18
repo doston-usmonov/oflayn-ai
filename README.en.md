@@ -8,7 +8,7 @@ The program checks your hardware, suggests a suitable model, downloads and insta
 
 Once the model is downloaded, no internet connection is needed. Your prompts never leave the computer.
 
-> The program's interface (windows, buttons, messages) is in Uzbek. This page gives the Uzbek label together with its meaning where it matters.
+The interface is available in Uzbek, English and Russian.
 
 ## Features
 
@@ -22,6 +22,7 @@ Once the model is downloaded, no internet connection is needed. Your prompts nev
 - Open Claude Code with the local model
 - Browser control tool for Claude Code (Playwright MCP)
 - Install [Strata](https://github.com/Niko1221/Strata)
+- Interface in three languages: Uzbek, English, Russian
 
 ## Requirements
 
@@ -54,13 +55,15 @@ Every model can also read images (the mmproj file is downloaded with it).
 
 1. Download `OflaynAIOrnatish.exe` from the [Releases](../../releases/latest) page.
 2. Run it. The program is not code-signed, so Windows may warn "Windows protected your PC": **More info → Run anyway**.
-3. Choose the model and the folder (by default `C:\Users\YOU\OflaynAI`) and press **O'rnatish** (Install).
+3. Choose the model and the folder (by default `C:\Users\YOU\OflaynAI`) and press **Install**.
 4. When the download finishes, the panel opens and the model starts. An **Oflayn AI** shortcut appears on the desktop.
+
+Language: choose it from the list in the top right corner of the installer window, or at the bottom of the panel (O'zbekcha, English, Русский). The window reopens in that language; the model is not touched.
 
 Updating: run the new `OflaynAIOrnatish.exe`. The model and settings are kept; nothing is downloaded again.
 
 Uninstalling:
-1. In the panel press **To'xtatish** (Stop), then close the panel: right-click the icon next to the clock and choose **Dasturdan chiqish** (Exit).
+1. In the panel press **Stop**, then close the panel: right-click the icon next to the clock and choose **Exit the program**.
 2. In Task Scheduler delete the **Oflayn AI Server** and **Oflayn AI** tasks.
 3. Delete the install folder (`OflaynAI`) and the desktop shortcut.
 
@@ -75,6 +78,8 @@ python3 oflayn-ai install
 
 The installer asks which model you want, downloads everything into `~/.local/share/oflayn-ai` and puts the `oflayn-ai` command into `~/.local/bin`. Unattended install: `python3 oflayn-ai install --model=7 --yes` (the number follows the order of the table above).
 
+The installer asks for the language first; you can also pass `--lang=uz`, `--lang=en` or `--lang=ru`. Change it later with `oflayn-ai set lang en` or from the list at the bottom of the panel.
+
 Installing to another folder: `OFLAYN_AI_HOME=/big/disk/oflayn-ai python3 oflayn-ai install`
 
 ### Commands
@@ -88,6 +93,7 @@ Installing to another folder: `OFLAYN_AI_HOME=/big/disk/oflayn-ai python3 oflayn
 | `oflayn-ai set context 65536` | Context size |
 | `oflayn-ai set sleep 30` | Minutes of idle time before sleeping (0 = never) |
 | `oflayn-ai set thinking on` | Think before answering |
+| `oflayn-ai set lang en` | Interface language: `uz`, `en` or `ru` |
 | `oflayn-ai autostart on` | Start with the computer |
 | `oflayn-ai open` | Open the control panel in a browser |
 | `oflayn-ai claude [folder]` | Open Claude Code with this model |
@@ -102,9 +108,9 @@ Updating: download the new file and run `python3 oflayn-ai install` again. The s
 
 ## Using the model
 
-**Chat in the browser:** the "Brauzerda chat" button in the panel, or `http://127.0.0.1:1234`.
+**Chat in the browser:** the "Chat in browser" button in the panel, or `http://127.0.0.1:1234`.
 
-**With Claude Code:** the "Claude Code'ni ochish" (Open Claude Code) button in the panel on Windows, or `oflayn-ai claude` on Linux. Claude Code must be installed separately: <https://claude.com/claude-code>
+**With Claude Code:** the "Open Claude Code" button in the panel on Windows, or `oflayn-ai claude` on Linux. Claude Code must be installed separately: <https://claude.com/claude-code>
 
 **From your own program (OpenAI API):**
 
@@ -120,8 +126,8 @@ The server answers up to 4 requests at once; the context is shared between them.
 
 When enabled, Claude Code can open websites, click and read them. Chrome, Edge or Chromium must be installed.
 
-- **Alohida toza oyna** (separate clean window, recommended): a new, empty browser opens; your accounts are not touched.
-- **O'z brauzerim** (my own browser): connects to the browser you use. You install the "Playwright Extension" in it yourself. Warning: in this mode the model can act on behalf of the accounts you are signed in to (mail, bank).
+- **Clean window** (recommended): a new, empty browser opens; your accounts are not touched.
+- **My own browser**: connects to the browser you use. You install the "Playwright Extension" in it yourself. Warning: in this mode the model can act on behalf of the accounts you are signed in to (mail, bank).
 
 ## Security
 
@@ -133,7 +139,7 @@ When enabled, Claude Code can open websites, click and read them. Chrome, Edge o
 
 ## Troubleshooting
 
-- **"Port band" (port in use)**: another program (for example LM Studio) holds port 1234. Close it or turn off its server.
+- **"Port 1234 is in use"**: another program (for example LM Studio) holds port 1234. Close it or turn off its server.
 - **The model is very slow**: it does not fit into the GPU and RAM. Choose a lighter model or reduce the context.
 - **The first answer is slow**: the model was asleep and is being loaded back into memory (10-30 seconds).
 - **Linux: `oflayn-ai` not found**: `~/.local/bin` is not in PATH. Open a new terminal or type the full path.
@@ -154,7 +160,7 @@ The Linux version is a single Python file, `linux/oflayn-ai`; there is nothing t
 ## Layout
 
 ```
-windows/   Server.cs (service and settings), Setup.cs (catalog, downloads, installer window),
+windows/   Lang.cs (languages), Server.cs (service and settings), Setup.cs (catalog, downloads, installer window),
            Panel.cs (control window), Browser.cs, Strata.cs, start-server.ps1
 linux/     oflayn-ai (installer, commands and browser panel)
 ```

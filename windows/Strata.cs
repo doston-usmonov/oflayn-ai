@@ -45,10 +45,10 @@ public static class Strata
         string f = Path.Combine(dir, Setup.Name);
         Downloader.Fetch(Setup, f, report);
         // ".ok" belgisiga ishonmasdan, ochishdan oldin har safar qayta tekshiriladi
-        if (!Downloader.HashOk(f, Setup.Sha, "Tekshirilmoqda: Strata", report))
+        if (!Downloader.HashOk(f, Setup.Sha, Lang.T("Tekshirilmoqda: Strata"), report))
         {
             File.Delete(f); File.Delete(f + ".ok");
-            throw new Exception("Strata o'rnatuvchisi buzilgan va o'chirildi. Qayta urinib ko'ring.");
+            throw new Exception(Lang.T("Strata o'rnatuvchisi buzilgan va o'chirildi. Qayta urinib ko'ring."));
         }
         Process.Start(f).Dispose();
     }

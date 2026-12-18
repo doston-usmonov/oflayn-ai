@@ -42,7 +42,7 @@ public static class Browser
         Directory.CreateDirectory(tmp);
         Downloader.Fetch(Node, NodeExe(dir), report);
         foreach (Item i in Packages) Downloader.Fetch(i, Path.Combine(tmp, i.Name), report);
-        report("Brauzer vositasi o'rnatilmoqda", 0, 0);
+        report(Lang.T("Brauzer vositasi o'rnatilmoqda"), 0, 0);
         if (Directory.Exists(mods)) Directory.Delete(mods, true);
         for (int i = 0; i < Packages.Length; i++)
         {
@@ -50,10 +50,10 @@ public static class Browser
             Directory.CreateDirectory(to);
             string e;
             if (Exec(Path.Combine(Environment.SystemDirectory, "tar.exe"), "-xzf \"" + Path.Combine(tmp, Packages[i].Name) + "\" -C \"" + to + "\" --strip-components=1", out e) != 0)
-                throw new Exception("Brauzer vositasini ochib bo'lmadi. " + e);
+                throw new Exception(Lang.T("Brauzer vositasini ochib bo'lmadi. ") + e);
         }
         string err;
-        if (Exec(NodeExe(dir), "\"" + Cli(dir) + "\" --version", out err) != 0) throw new Exception("Brauzer vositasi ishga tushmadi. " + err);
+        if (Exec(NodeExe(dir), "\"" + Cli(dir) + "\" --version", out err) != 0) throw new Exception(Lang.T("Brauzer vositasi ishga tushmadi. ") + err);
         File.WriteAllText(Stamp(dir), Packages[2].Sha);
         try { Directory.Delete(tmp, true); } catch { }
     }

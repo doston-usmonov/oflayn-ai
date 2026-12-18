@@ -26,6 +26,7 @@ public class Settings
     public bool trayHintShown = false;
     public string alias = "";            // bo'sh bo'lsa qwen4-35b-a3b
     public string browser = "";          // "", "clean" yoki "own"
+    public string lang = "";             // "uz", "en" yoki "ru"; bo'sh bo'lsa o'zbekcha
 
     public static Settings Load()
     {
@@ -173,7 +174,7 @@ public static class Server
     {
         MigrateTask();
         dynamic t = FindTask(CurTask);
-        if (t == null) throw new Exception("\"" + CurTask + "\" vazifasi Windows'da topilmadi.");
+        if (t == null) throw new Exception(string.Format(Lang.T("\"{0}\" vazifasi Windows'da topilmadi."), CurTask));
         if ((int)t.State != 4) t.Run(null);
     }
 
@@ -194,7 +195,7 @@ public static class Server
             if (!running && l.Count == 0) return;
             Thread.Sleep(400);
         }
-        throw new Exception("Server to'xtamadi. Kompyuterni qayta yoqib ko'ring.");
+        throw new Exception(Lang.T("Server to'xtamadi. Kompyuterni qayta yoqib ko'ring."));
     }
 
     public static bool GetServerAutostart()
