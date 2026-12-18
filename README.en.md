@@ -1,6 +1,6 @@
 # Oflayn AI
 
-[O'zbekcha](README.md) | **English**
+[O'zbekcha](README.md) | **English** | [Русский](README.ru.md)
 
 An installer and control panel for running a large language model (Qwen4, Gemma 4) on your own computer, offline. For Windows and Linux.
 

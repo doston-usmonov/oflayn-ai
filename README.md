@@ -1,6 +1,6 @@
 # Oflayn AI
 
-**O'zbekcha** | [English](README.en.md)
+**O'zbekcha** | [English](README.en.md) | [Русский](README.ru.md)
 
 Katta til modelini (Qwen4, Gemma 4) o'z kompyuteringizda, internetsiz ishlatish uchun o'rnatuvchi va boshqaruv paneli. Windows va Linux uchun.
 
