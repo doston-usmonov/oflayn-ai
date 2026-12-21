@@ -2,7 +2,7 @@
 
 [O'zbekcha](README.md) | **English** | [Русский](README.ru.md)
 
-An installer and control panel for running a large language model (Qwen4, Gemma 4) on your own computer, offline. For Windows and Linux.
+An installer and control panel for running a large language model (Qwen4, Gemma 4) on your own computer, offline. For Windows, Linux and macOS.
 
 The program checks your hardware, suggests a suitable model, downloads and installs the server and the model, then lets you start, stop, pause and configure it. The model runs on a [llama.cpp](https://github.com/ggml-org/llama.cpp) server and is exposed as an OpenAI and Anthropic compatible API at `http://127.0.0.1:1234`.
 
@@ -28,7 +28,7 @@ The interface is available in Uzbek, English and Russian.
 
 | | Minimum | Recommended |
 |---|---|---|
-| System | Windows 10/11 x64, or Linux (with systemd) x64/ARM64 | |
+| System | Windows 10/11 x64, Linux (with systemd) x64/ARM64, or macOS (Apple Silicon: M1 and newer) | |
 | RAM | 16 GB (for the small Gemma) | 64 GB (for Qwen4 35B Q4) |
 | GPU | not required (runs slowly on the CPU) | NVIDIA, 12-16 GB or more |
 | Disk | 10 GB | 45 GB |
@@ -67,9 +67,9 @@ Uninstalling:
 2. In Task Scheduler delete the **Oflayn AI Server** and **Oflayn AI** tasks.
 3. Delete the install folder (`OflaynAI`) and the desktop shortcut.
 
-## Installing on Linux
+## Installing on Linux and macOS
 
-Only Python 3.8+ and systemd are required; no extra packages are installed.
+Both use the same file. Only Python 3.8+ is required (plus systemd on Linux); no extra packages are installed.
 
 ```bash
 curl -LO https://github.com/doston-usmonov/oflayn-ai/releases/latest/download/oflayn-ai
@@ -79,6 +79,14 @@ python3 oflayn-ai install
 The installer asks which model you want, downloads everything into `~/.local/share/oflayn-ai` and puts the `oflayn-ai` command into `~/.local/bin`. Unattended install: `python3 oflayn-ai install --model=7 --yes` (the number follows the order of the table above).
 
 The installer asks for the language first; you can also pass `--lang=uz`, `--lang=en` or `--lang=ru`. Change it later with `oflayn-ai set lang en` or from the list at the bottom of the panel.
+
+**macOS specifics:**
+
+- Apple Silicon only (M1 and newer); Intel Macs are not supported. The model runs through Metal.
+- The first time `python3` is called, macOS may offer to install the "Command Line Tools": accept, then run the command again.
+- Files go to `~/Library/Application Support/OflaynAI`, the model runs as a launchd service, and a link to the panel (**Oflayn AI**) appears on the desktop.
+- Memory is unified on a Mac, so the whole model has to fit in RAM. Roughly: 16 GB — Gemma 4 12B, 32 GB — Gemma 4 31B, 64 GB — Qwen4 35B Q4.
+- Strata: the `.dmg` is downloaded and opened; you drag it to Applications yourself.
 
 Installing to another folder: `OFLAYN_AI_HOME=/big/disk/oflayn-ai python3 oflayn-ai install`
 
@@ -110,7 +118,7 @@ Updating: download the new file and run `python3 oflayn-ai install` again. The s
 
 **Chat in the browser:** the "Chat in browser" button in the panel, or `http://127.0.0.1:1234`.
 
-**With Claude Code:** the "Open Claude Code" button in the panel on Windows, or `oflayn-ai claude` on Linux. Claude Code must be installed separately: <https://claude.com/claude-code>
+**With Claude Code:** the "Open Claude Code" button in the panel on Windows, or `oflayn-ai claude` on Linux and macOS. Claude Code must be installed separately: <https://claude.com/claude-code>
 
 **From your own program (OpenAI API):**
 
@@ -131,10 +139,10 @@ When enabled, Claude Code can open websites, click and read them. Chrome, Edge o
 
 ## Security
 
-- The server listens only on this computer (`127.0.0.1`). On Linux, `oflayn-ai set host 0.0.0.0` opens it to everyone on the network without a password: use it only on a trusted network.
+- The server listens only on this computer (`127.0.0.1`). On Linux and macOS, `oflayn-ai set host 0.0.0.0` opens it to everyone on the network without a password: use it only on a trusted network.
 - The URL, size and SHA-256 hash of every downloaded file (server, models, Node.js, Playwright, Strata) are pinned in the code; a file that does not match is deleted.
 - Files come from official sources: GitHub (llama.cpp, Strata), Hugging Face (models), nodejs.org, npm.
-- The Linux panel listens only on the local address and accepts commands only with a secret token.
+- The browser panel on Linux and macOS listens only on the local address and accepts commands only with a secret token.
 - The Windows installer and the Strata installer are not code-signed.
 
 ## Troubleshooting
@@ -142,7 +150,7 @@ When enabled, Claude Code can open websites, click and read them. Chrome, Edge o
 - **"Port 1234 is in use"**: another program (for example LM Studio) holds port 1234. Close it or turn off its server.
 - **The model is very slow**: it does not fit into the GPU and RAM. Choose a lighter model or reduce the context.
 - **The first answer is slow**: the model was asleep and is being loaded back into memory (10-30 seconds).
-- **Linux: `oflayn-ai` not found**: `~/.local/bin` is not in PATH. Open a new terminal or type the full path.
+- **Linux, macOS: `oflayn-ai` not found**: `~/.local/bin` is not in PATH. Open a new terminal or type the full path.
 - **Linux: the model does not start when the computer boots**: `sudo loginctl enable-linger $USER`
 
 ## Building from source
@@ -155,20 +163,21 @@ powershell -ExecutionPolicy Bypass -File windows\build.ps1
 
 Result: `windows\OflaynAI.exe`. The installer and the panel are the same file; on a computer where it is not installed yet, it opens as the installer.
 
-The Linux version is a single Python file, `linux/oflayn-ai`; there is nothing to build.
+The Linux and macOS version is a single Python file, `linux-macos/oflayn-ai`; there is nothing to build.
 
 ## Layout
 
 ```
 windows/   Lang.cs (languages), Server.cs (service and settings), Setup.cs (catalog, downloads, installer window),
            Panel.cs (control window), Browser.cs, Strata.cs, start-server.ps1
-linux/     oflayn-ai (installer, commands and browser panel)
+linux-macos/  oflayn-ai (installer, commands and browser panel)
 ```
 
 ## Tested on
 
 - Windows 11, RTX 5060 Ti 16 GB, 64 GB RAM: Qwen4 35B Q4 and Gemma 4 E4B.
 - Linux: Gemma 4 E4B on WSL Ubuntu 24.04. Not yet tested on a real Linux machine, an AMD GPU or ARM.
+- macOS: **not yet tested on a real Mac.** The Mac-specific code has only been checked in a simulated environment. If you try it, please report the result in Issues.
 
 ## Built on
 

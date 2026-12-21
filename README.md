@@ -2,7 +2,7 @@
 
 **O'zbekcha** | [English](README.en.md) | [Русский](README.ru.md)
 
-Katta til modelini (Qwen4, Gemma 4) o'z kompyuteringizda, internetsiz ishlatish uchun o'rnatuvchi va boshqaruv paneli. Windows va Linux uchun.
+Katta til modelini (Qwen4, Gemma 4) o'z kompyuteringizda, internetsiz ishlatish uchun o'rnatuvchi va boshqaruv paneli. Windows, Linux va macOS uchun.
 
 Dastur kompyuteringizni tekshiradi, mos modelni taklif qiladi, server va modelni yuklab o'rnatadi, keyin modelni yoqish, to'xtatish, pauza qilish va sozlash imkonini beradi. Model [llama.cpp](https://github.com/ggml-org/llama.cpp) serverida ishlaydi va OpenAI hamda Anthropic API ko'rinishida `http://127.0.0.1:1234` manzilida ochiladi.
 
@@ -26,7 +26,7 @@ Modelni yuklab olgandan keyin internet kerak emas. So'rovlaringiz kompyuterdan t
 
 | | Eng kami | Tavsiya |
 |---|---|---|
-| Tizim | Windows 10/11 x64 yoki Linux (systemd bilan) x64/ARM64 | |
+| Tizim | Windows 10/11 x64, Linux (systemd bilan) x64/ARM64 yoki macOS (Apple Silicon: M1 va undan yangi) | |
 | RAM | 16 GB (kichik Gemma uchun) | 64 GB (Qwen4 35B Q4 uchun) |
 | Videokarta | shart emas (protsessorda sekin ishlaydi) | NVIDIA, 12-16 GB va undan ko'p |
 | Disk | 10 GB | 45 GB |
@@ -65,9 +65,9 @@ O'chirish:
 2. Task Scheduler'da **Oflayn AI Server** va **Oflayn AI** vazifalarini o'chiring.
 3. O'rnatilgan papkani (`OflaynAI`) va ish stolidagi yorliqni o'chiring.
 
-## Linux'da o'rnatish
+## Linux va macOS'da o'rnatish
 
-Faqat Python 3.8+ va systemd kerak, qo'shimcha paket o'rnatilmaydi.
+Ikkalasida bitta fayl ishlatiladi. Faqat Python 3.8+ kerak (Linux'da yana systemd), qo'shimcha paket o'rnatilmaydi.
 
 ```bash
 curl -LO https://github.com/doston-usmonov/oflayn-ai/releases/latest/download/oflayn-ai
@@ -77,6 +77,14 @@ python3 oflayn-ai install
 O'rnatuvchi model tanlatadi, hammasini `~/.local/share/oflayn-ai` papkasiga yuklaydi va `oflayn-ai` buyrug'ini `~/.local/bin` ga qo'yadi. Savolsiz o'rnatish: `python3 oflayn-ai install --model=7 --yes` (raqam yuqoridagi jadval tartibida).
 
 Til o'rnatish boshida so'raladi; `--lang=uz`, `--lang=en` yoki `--lang=ru` bilan oldindan bersa ham bo'ladi. Keyin `oflayn-ai set lang ru` yoki panel pastidagi ro'yxat orqali almashtiriladi.
+
+**macOS'ga xos jihatlar:**
+
+- Faqat Apple Silicon (M1 va undan yangi); Intel Mac qo'llanmaydi. Model Metal orqali ishlaydi.
+- `python3` birinchi marta chaqirilganda macOS "Command Line Tools"ni o'rnatishni taklif qilishi mumkin: rozi bo'ling, keyin buyruqni qayta bering.
+- Fayllar `~/Library/Application Support/OflaynAI` papkasiga tushadi, model launchd xizmati sifatida ishlaydi, ish stolida panelga havola (**Oflayn AI**) paydo bo'ladi.
+- Mac'da xotira umumiy, shuning uchun model butunlay RAM'ga sig'ishi kerak. Taxminan: 16 GB — Gemma 4 12B, 32 GB — Gemma 4 31B, 64 GB — Qwen4 35B Q4.
+- Strata: `.dmg` fayli yuklanib ochiladi, Applications papkasiga o'zingiz tortasiz.
 
 Boshqa papkaga o'rnatish: `OFLAYN_AI_HOME=/katta/disk/oflayn-ai python3 oflayn-ai install`
 
@@ -108,7 +116,7 @@ Yangilash: yangi faylni yuklab, yana `python3 oflayn-ai install` bering. Server 
 
 **Brauzerda chat:** panelda "Brauzerda chat" tugmasi yoki `http://127.0.0.1:1234`.
 
-**Claude Code bilan:** panelda "Claude Code'ni ochish" tugmasi (Windows) yoki `oflayn-ai claude` (Linux). Claude Code alohida o'rnatilgan bo'lishi kerak: <https://claude.com/claude-code>
+**Claude Code bilan:** panelda "Claude Code'ni ochish" tugmasi (Windows) yoki `oflayn-ai claude` (Linux, macOS). Claude Code alohida o'rnatilgan bo'lishi kerak: <https://claude.com/claude-code>
 
 **O'z dasturingizdan (OpenAI API):**
 
@@ -129,10 +137,10 @@ Yoqilsa, Claude Code sayt ocha oladi, bosadi va o'qiydi. Chrome, Edge yoki Chrom
 
 ## Xavfsizlik
 
-- Server faqat shu kompyuterdan (`127.0.0.1`) ochiq. Linux'da `oflayn-ai set host 0.0.0.0` qilsangiz, tarmoqdagi hammaga parolsiz ochiladi: faqat ishonchli tarmoqda ishlating.
+- Server faqat shu kompyuterdan (`127.0.0.1`) ochiq. Linux va macOS'da `oflayn-ai set host 0.0.0.0` qilsangiz, tarmoqdagi hammaga parolsiz ochiladi: faqat ishonchli tarmoqda ishlating.
 - Yuklanadigan har bir fayl (server, modellar, Node.js, Playwright, Strata) manzili, hajmi va SHA-256 xeshi kodda qotirilgan; mos kelmasa, fayl o'chiriladi.
 - Fayllar rasmiy manbalardan olinadi: GitHub (llama.cpp, Strata), Hugging Face (modellar), nodejs.org, npm.
-- Linux paneli faqat lokal manzilda ishlaydi va buyruqlarni maxfiy belgi bilan qabul qiladi.
+- Linux va macOS'dagi brauzer paneli faqat lokal manzilda ishlaydi va buyruqlarni maxfiy belgi bilan qabul qiladi.
 - Windows o'rnatuvchisi va Strata o'rnatuvchisi raqamli imzolanmagan.
 
 ## Tez-tez uchraydigan muammolar
@@ -140,7 +148,7 @@ Yoqilsa, Claude Code sayt ocha oladi, bosadi va o'qiydi. Chrome, Edge yoki Chrom
 - **"Port band"**: 1234-portni boshqa dastur (masalan, LM Studio) egallagan. Uni yoping yoki serverini o'chiring.
 - **Model juda sekin**: model videokarta va RAM'ga sig'mayapti. Yengilroq modelni tanlang yoki kontekstni kamaytiring.
 - **Birinchi javob kech keladi**: model uxlab qolgan, xotiraga qayta yuklanmoqda (10-30 soniya).
-- **Linux: `oflayn-ai` topilmadi**: `~/.local/bin` PATH'da yo'q. Yangi terminal oching yoki to'liq yo'lini yozing.
+- **Linux, macOS: `oflayn-ai` topilmadi**: `~/.local/bin` PATH'da yo'q. Yangi terminal oching yoki to'liq yo'lini yozing.
 - **Linux: kompyuter yonganda model yonmaydi**: `sudo loginctl enable-linger $USER`
 
 ## Koddan yig'ish
@@ -153,20 +161,21 @@ powershell -ExecutionPolicy Bypass -File windows\build.ps1
 
 Natija: `windows\OflaynAI.exe`. O'rnatuvchi va panel bitta fayl; o'rnatilmagan kompyuterda o'rnatuvchi bo'lib ochiladi.
 
-Linux versiyasi bitta Python fayl: `linux/oflayn-ai`, yig'ish kerak emas.
+Linux va macOS versiyasi bitta Python fayl: `linux-macos/oflayn-ai`, yig'ish kerak emas.
 
 ## Tuzilishi
 
 ```
 windows/   Lang.cs (tillar), Server.cs (xizmat va sozlamalar), Setup.cs (katalog, yuklash, o'rnatish oynasi),
            Panel.cs (boshqaruv oynasi), Browser.cs, Strata.cs, start-server.ps1
-linux/     oflayn-ai (o'rnatuvchi, buyruqlar va brauzer paneli)
+linux-macos/  oflayn-ai (o'rnatuvchi, buyruqlar va brauzer paneli)
 ```
 
 ## Sinovdan o'tgani
 
 - Windows 11, RTX 5060 Ti 16 GB, 64 GB RAM: Qwen4 35B Q4 va Gemma 4 E4B.
 - Linux: WSL Ubuntu 24.04'da Gemma 4 E4B. Haqiqiy Linux kompyuter, AMD videokarta va ARM'da hali sinalmagan.
+- macOS: **haqiqiy Mac'da hali sinalmagan.** Kodning Mac qismi faqat soxta muhitda tekshirilgan. Sinab ko'rsangiz, natijasini Issues bo'limida yozing.
 
 ## Ishlatilgan loyihalar
 

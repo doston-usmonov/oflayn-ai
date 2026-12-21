@@ -1,18 +1,22 @@
 #!/usr/bin/env python3
-# Oflayn AI (Linux): lokal modelni o'rnatadi va boshqaradi. Faqat Python 3.8+ kerak, qo'shimcha paket kerak emas.
+# Oflayn AI (Linux va macOS): lokal modelni o'rnatadi va boshqaradi. Faqat Python 3.8+ kerak, qo'shimcha paket kerak emas.
 #   O'rnatish:  python3 oflayn-ai install
 #   Boshqarish: oflayn-ai status | start | stop | pause 30 | open | claude
 # Yuklanadigan har bir faylning manzili, hajmi va SHA-256 xeshi shu yerda qotirilgan.
-import datetime, errno, hashlib, html, json, os, re, secrets, shutil, socket, subprocess, sys, tarfile, threading, time
+import datetime, errno, hashlib, html, json, os, plistlib, re, secrets, shutil, socket, subprocess, sys, tarfile, threading, time
 import urllib.error, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "1.7"
+VERSION = "1.8"
+MAC = sys.platform == "darwin"
 SUFFIX = os.environ.get("OFLAYN_AI_SUFFIX", "")          # sinov uchun: alohida nusxa
 HOME = os.path.expanduser("~")
-DATA = os.environ.get("OFLAYN_AI_HOME") or os.path.join(HOME, ".local", "share", "oflayn-ai" + SUFFIX)
+DATA = os.environ.get("OFLAYN_AI_HOME") or (os.path.join(HOME, "Library", "Application Support", "OflaynAI" + SUFFIX) if MAC
+                                            else os.path.join(HOME, ".local", "share", "oflayn-ai" + SUFFIX))
 UNIT, PANEL_UNIT, RESUME_UNIT = "oflayn-ai" + SUFFIX, "oflayn-ai-panel" + SUFFIX, "oflayn-ai-resume" + SUFFIX
 UNIT_DIR = os.path.join(HOME, ".config", "systemd", "user")
+AGENTS = os.path.join(HOME, "Library", "LaunchAgents")                     # macOS: login'da yonadigan xizmatlar
+WEBLOC = os.path.join(HOME, "Desktop", "Oflayn AI" + SUFFIX + ".webloc")   # macOS: ish stolidagi panel havolasi
 BIN_LINK = os.path.join(HOME, ".local", "bin", "oflayn-ai" + SUFFIX)
 DESKTOP = os.path.join(HOME, ".local", "share", "applications", "oflayn-ai" + SUFFIX + ".desktop")
 SETTINGS, LOG, SCRIPT = os.path.join(DATA, "settings.json"), os.path.join(DATA, "server.log"), os.path.join(DATA, "oflayn-ai")
@@ -59,6 +63,9 @@ def T(s):
 
 # o'zbekcha: (inglizcha, ruscha)
 TR = {
+    "Intel protsessorli Mac qo'llanmaydi: faqat Apple Silicon (M1 va undan yangi).": ("Intel Macs are not supported: Apple Silicon only (M1 and newer).", "Mac с процессором Intel не поддерживается: только Apple Silicon (M1 и новее)."),
+    "Strata o'rnatuvchisi ochildi. Strata'ni Applications papkasiga torting, keyin shu amalni qayta bajaring.": ("The Strata installer has opened. Drag Strata to the Applications folder, then repeat this action.", "Установщик Strata открыт. Перетащите Strata в папку Applications, затем повторите это действие."),
+    "Model kompyuterga kirganingizda yonadi.": ("The model starts when you log in.", "Модель включается при входе в систему."),
     "Eng yaxshi javob sifati": ("Best answer quality", "Лучшее качество ответов"),
     "Sifati biroz pastroq, xotira kamroq kerak": ("Slightly lower quality, needs less memory", "Качество немного ниже, нужно меньше памяти"),
     "Kuchsizroq kompyuterlar uchun, xatosi ko'proq": ("For weaker computers, more mistakes", "Для слабых компьютеров, больше ошибок"),
@@ -236,7 +243,7 @@ TR = {
     "o'chirildi.": ("off.", "выключен."),
     "Diqqat: model brauzeringizda siz kirgan akkauntlar nomidan harakat qila oladi. Brauzerga \"Playwright Extension\" kengaytmasini o'rnating.": ("Warning: the model can act on behalf of the accounts you are signed in to in your browser. Install the \"Playwright Extension\" in the browser.", "Внимание: модель может действовать от имени аккаунтов, в которые вы вошли в браузере. Установите в браузер расширение «Playwright Extension»."),
     ". Keyingi \"oflayn-ai claude\"dan kuchga kiradi.": (". Takes effect from the next \"oflayn-ai claude\".", ". Вступит в силу со следующего запуска «oflayn-ai claude»."),
-    "Strata rasmiy manbadan (GitHub, 281 MB) yuklanadi. U alohida dastur: videokartani o'zi band qiladi, bu yerdagi model bilan bir vaqtda ishlatmang.": ("Strata will be downloaded from the official source (GitHub, 281 MB). It is a separate program: it takes over the graphics card, so do not use it at the same time as the model here.", "Strata будет скачана из официального источника (GitHub, 281 МБ). Это отдельная программа: она сама занимает видеокарту, не используйте её одновременно со здешней моделью."),
+    "Strata rasmiy manbadan (GitHub) yuklanadi. U alohida dastur: videokartani o'zi band qiladi, bu yerdagi model bilan bir vaqtda ishlatmang.": ("Strata will be downloaded from the official source (GitHub). It is a separate program: it takes over the graphics card, so do not use it at the same time as the model here.", "Strata будет скачана из официального источника (GitHub). Это отдельная программа: она сама занимает видеокарту, не используйте её одновременно со здешней моделью."),
     "O'rnatildi: ": ("Installed: ", "Установлено: "),
     "Bu kompyuterda ish stoli yo'q. Boshqa kompyuterdan: ssh -L %d:127.0.0.1:%d FOYDALANUVCHI@SERVER, keyin shu manzilni oching.": ("This computer has no desktop. From another computer: ssh -L %d:127.0.0.1:%d USER@SERVER, then open this address.", "На этом компьютере нет рабочего стола. С другого компьютера: ssh -L %d:127.0.0.1:%d ПОЛЬЗОВАТЕЛЬ@СЕРВЕР, затем откройте этот адрес."),
     "Noma'lum buyruq: %s. Yordam: oflayn-ai help": ("Unknown command: %s. Help: oflayn-ai help", "Неизвестная команда: %s. Справка: oflayn-ai help"),
@@ -258,7 +265,7 @@ TR = {
     "Brauzeringizdagi akkauntlar bilan ishlaydi. \"Playwright Extension\" kengaytmasi kerak": ("Works with the accounts in your browser. Requires the \"Playwright Extension\"", "Работает с аккаунтами в вашем браузере. Нужно расширение «Playwright Extension»"),
     "Internetdan {0} yuklanadi. Yuklash paytida hozirgi model ishlayveradi, bekor qilsangiz yuklangan qismi saqlanadi.\n\nBoshlansinmi?": ("{0} will be downloaded from the internet. The current model keeps working during the download; if you cancel, the downloaded part is kept.\n\nStart?", "Из интернета будет скачано {0}. Во время загрузки текущая модель продолжает работать; если отменить, скачанная часть сохранится.\n\nНачать?"),
     "Model brauzeringizda siz kirgan akkauntlar (pochta, bank) nomidan harakat qila oladi. Claude Code so'ragan har bir ruxsatni o'qib, keyin tasdiqlang.\n\nDavom etilsinmi?": ("The model can act on behalf of the accounts you are signed in to in your browser (mail, bank). Read every permission Claude Code asks for before you approve it.\n\nContinue?", "Модель может действовать от имени аккаунтов, в которые вы вошли в браузере (почта, банк). Читайте каждое разрешение, которое запрашивает Claude Code, и только потом подтверждайте.\n\nПродолжить?"),
-    "Strata rasmiy manbadan (GitHub, 281 MB) yuklanadi.\n\nU alohida dastur: modellarini o'zi yuklaydi va videokartani o'zi band qiladi. Bu yerdagi model bilan bir vaqtda ishlatmang.\n\nYuklansinmi?": ("Strata will be downloaded from the official source (GitHub, 281 MB).\n\nIt is a separate program: it downloads its own models and takes over the graphics card. Do not use it at the same time as the model here.\n\nDownload it?", "Strata будет скачана из официального источника (GitHub, 281 МБ).\n\nЭто отдельная программа: она сама скачивает модели и сама занимает видеокарту. Не используйте её одновременно со здешней моделью.\n\nСкачать?"),
+    "Strata rasmiy manbadan (GitHub) yuklanadi.\n\nU alohida dastur: modellarini o'zi yuklaydi va videokartani o'zi band qiladi. Bu yerdagi model bilan bir vaqtda ishlatmang.\n\nYuklansinmi?": ("Strata will be downloaded from the official source (GitHub).\n\nIt is a separate program: it downloads its own models and takes over the graphics card. Do not use it at the same time as the model here.\n\nDownload it?", "Strata будет скачана из официального источника (GitHub).\n\nЭто отдельная программа: она сама скачивает модели и сама занимает видеокарту. Не используйте её одновременно со здешней моделью.\n\nСкачать?"),
     "Til o'zgartirilmoqda": ("Changing the language", "Смена языка"),
 }
 
@@ -328,12 +335,19 @@ ENGINES = {
 
 NODE = {"x64": item("https://nodejs.org/dist/v26.15.0/node-v26.15.0-linux-x64.tar.xz", 34798980, "8cca2e7a67e8e7d21ba7929638b18c5ad1c77a3229c1105b687dd1522b7c3fc6"),
         "arm64": item("https://nodejs.org/dist/v26.15.0/node-v26.15.0-linux-arm64.tar.xz", 33372680, "9e5b85bcf94d014fa1790a3215f9d72974ad5832fa9f9b9459fa01d415fd30af")}
+if MAC:
+    ENGINES[("arm64", "metal")] = [item(GH + "llama-b13368-bin-macos-arm64.tar.gz", 17629551, "615d610946ca893197d29d6fe4fced29db4a65aafc06c6883617902cdf8b066c")]
+    NODE = {"x64": item("https://nodejs.org/dist/v26.15.0/node-v26.15.0-darwin-x64.tar.gz", 58355930, "4cb7bb2d4757f21159359588d340a77df31c6055af4948e0891de910474f7f06"),
+            "arm64": item("https://nodejs.org/dist/v26.15.0/node-v26.15.0-darwin-arm64.tar.gz", 59860348, "6de622de10ad1bd66a25d6d5d9cef09aafc9b9985a79e83dfa0d52f0c93be406")}
 NPM, PWV = "https://registry.npmjs.org/", "1.66.0-alpha-2026-12-10"
 PACKAGES = [("playwright-core", item(NPM + "playwright-core/-/playwright-core-" + PWV + ".tgz", 3275941, "fed0d4e44b6381507d35b68212f3de445c8b1a2d764de83337c8a01404e13075")),
             ("playwright", item(NPM + "playwright/-/playwright-" + PWV + ".tgz", 922900, "8d783bbf329087a36d56608bdc9271e0b78ea9816569f88af3cbf145a7153e0c")),
             ("@playwright/mcp", item(NPM + "@playwright/mcp/-/mcp-0.0.87.tgz", 26708, "f5edce9e8ec1bc03bf6450f2923fba1749e4ce9681969a3426a721fcb7fa3033"))]
 STRATA = item("https://github.com/Niko1221/Strata/releases/download/v0.2.33/Strata-0.2.33-linux-x86_64.AppImage", 294509048,
               "d3ec0e71798db14b30b63dd939e817338adfc1080fde08506c665f20fc44f009")
+if MAC:
+    STRATA = item("https://github.com/Niko1221/Strata/releases/download/v0.2.33/Strata-0.2.33-macos-arm64.dmg", 154432096,
+                  "333c0b6dc227da766cfaa77be6fee59e9f7ed1ce08744ade14c1d9db0db233b5")
 CLAUDE_TOOLS = "Bash,Read,Edit,Write,Glob,Grep,WebFetch,AskUserQuestion,EnterPlanMode,ExitPlanMode"
 CTX_VALUES, SLEEP_VALUES = [32768, 65536, 98304], [10, 30, 60, 120, 0]
 
@@ -490,6 +504,15 @@ def nvidia_smi():
 
 
 def meminfo():
+    if MAC:
+        try:
+            total = int(run(["sysctl", "-n", "hw.memsize"])[1]) / GB
+            out = run(["vm_stat"])[1]
+            page = int(re.search(r"page size of (\d+)", out).group(1))
+            pages = sum(int(re.search(k + r":\s+(\d+)", out).group(1)) for k in ("Pages free", "Pages inactive", "Pages speculative"))
+            return total, pages * page / GB
+        except (ValueError, AttributeError):
+            return 0, 0
     d = {}
     try:
         with open("/proc/meminfo") as f:
@@ -503,6 +526,9 @@ def meminfo():
 
 def hardware():
     h = {"gpu": T("topilmadi (protsessorda ishlaydi)"), "vram": 0.0, "ram": meminfo()[0], "engine": "cpu"}
+    if MAC:                            # Apple Silicon: xotira umumiy, model Metal orqali ishlaydi
+        h.update(gpu="Apple Silicon (Metal)", engine="metal", unified=True)
+        return h
     code, out = run([nvidia_smi(), "--query-gpu=name,memory.total,driver_version", "--format=csv,noheader,nounits"])
     a = [x.strip() for x in out.splitlines()[0].split(",")] if code == 0 and out else []
     if len(a) >= 3:
@@ -523,6 +549,12 @@ def hardware():
     except (OSError, ValueError):
         pass
     return h
+
+
+def fits(h, v):
+    if h.get("unified"):               # macOS: model butunlay umumiy xotiraga sig'ishi kerak
+        return (sum(i["size"] for i in v["files"] + [v["mm"]]) / GB + 2) <= h["ram"] * 0.75
+    return usable(h) >= v["need"]
 
 
 def usable(h):
@@ -592,9 +624,11 @@ def find_server():
 
 
 def engine_env():
-    dirs = sorted({base for base, _, files in os.walk(os.path.join(DATA, "engine")) if any(".so" in f for f in files)})
+    dirs = sorted({base for base, _, files in os.walk(os.path.join(DATA, "engine")) if any(".so" in f or f.endswith(".dylib") for f in files)})
     e = dict(os.environ)
     e["LD_LIBRARY_PATH"] = ":".join(dirs + [x for x in [os.environ.get("LD_LIBRARY_PATH")] if x])
+    if MAC:
+        e["DYLD_LIBRARY_PATH"] = ":".join(dirs)
     return e
 
 
@@ -612,6 +646,8 @@ def install_engine(kind, report):
     exe = find_server()
     if not exe:
         raise Fail(T("Arxivdan server chiqmadi."))
+    if MAC:
+        run(["xattr", "-dr", "com.apple.quarantine", eng])
     code, out = run([exe, "--version"], 60, engine_env())
     if code != 0:
         raise Fail(T("Server bu tizimda ishga tushmadi:\n") + out[-600:])
@@ -632,11 +668,86 @@ def run_server():
     os.execve(exe, a, engine_env())
 
 
+def label(unit):
+    return "uz.oflayn." + unit
+
+
+def plist(unit):
+    return os.path.join(DATA, "launchd", label(unit) + ".plist")
+
+
+def agent(unit):
+    return os.path.join(AGENTS, label(unit) + ".plist")
+
+
+def mac_sc(cmd, *args):
+    """macOS: systemctl buyruqlarining launchd'dagi muqobili. Javobi ham systemctl kabi: (kod, matn)."""
+    units = [a for a in args if not a.startswith("--")]
+    unit = units[0].replace(".service", "").replace(".timer", "") if units else ""
+    domain = "gui/%d" % os.getuid()
+    target = domain + "/" + label(unit)
+
+    def lc(*a):
+        return run(["launchctl"] + list(a), 60)
+
+    def loaded():
+        return lc("print", target)[0] == 0
+
+    if cmd == "is-active":
+        code, out = lc("print", target)
+        return (0, "active") if code == 0 and "state = running" in out else (3, "activating" if code == 0 else "inactive")
+    if cmd == "is-enabled":
+        return (0, "enabled") if os.path.isfile(agent(unit)) else (1, "disabled")
+    if cmd == "start":
+        if loaded():
+            return 0, ""
+        return lc("bootstrap", domain, agent(unit) if os.path.isfile(agent(unit)) else plist(unit))
+    if cmd == "stop":
+        if not loaded():
+            return 0, ""
+        r = lc("bootout", target)
+        for _ in range(40):                # xizmat to'liq tushguncha: darhol qayta yoqish xato bermasin
+            if not loaded():
+                return 0, ""
+            time.sleep(0.25)
+        return r if r[0] != 0 else (1, "bootout")
+    if cmd in ("restart", "try-restart"):
+        if loaded():
+            return lc("kickstart", "-k", target)
+        return mac_sc("start", unit) if cmd == "restart" else (0, "")
+    if cmd == "enable":
+        os.makedirs(AGENTS, exist_ok=True)
+        shutil.copyfile(plist(unit), agent(unit))
+        return mac_sc("start", unit) if "--now" in args else (0, "")
+    if cmd == "disable":
+        if os.path.lexists(agent(unit)):
+            os.remove(agent(unit))
+        return mac_sc("stop", unit) if "--now" in args else (0, "")
+    return 0, ""                           # daemon-reload, reset-failed va shu kabilar launchd'da kerak emas
+
+
+def write_plists():
+    os.makedirs(os.path.dirname(plist(UNIT)), exist_ok=True)
+    for unit, arg, throttle in ((UNIT, "run-server", 15), (PANEL_UNIT, "panel", 5)):
+        d = {"Label": label(unit), "ProgramArguments": [sys.executable, SCRIPT, arg], "RunAtLoad": True, "KeepAlive": True,
+             "ThrottleInterval": throttle, "ProcessType": "Interactive",
+             "EnvironmentVariables": {"OFLAYN_AI_HOME": DATA, "OFLAYN_AI_SUFFIX": SUFFIX, "PATH": "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"},
+             "StandardErrorPath": os.path.join(DATA, "launchd", unit + ".err")}
+        with open(plist(unit), "wb") as f:
+            plistlib.dump(d, f)
+        if os.path.isfile(agent(unit)):    # avtomatik yonish yoqilgan bo'lsa, nusxasi ham yangilanadi
+            shutil.copyfile(plist(unit), agent(unit))
+
+
 def sc(*args):
+    if MAC:
+        return mac_sc(*args)
     return run(["systemctl", "--user"] + list(args), 60)
 
 
 def write_units():
+    if MAC:
+        return write_plists()
     os.makedirs(UNIT_DIR, exist_ok=True)
     head = "[Unit]\nDescription=%s\n\n[Service]\nEnvironment=\"OFLAYN_AI_HOME=%s\" \"OFLAYN_AI_SUFFIX=%s\"\nExecStart=\"%s\" \"%s\" %s\nRestart=always\nRestartSec=%d\n\n[Install]\nWantedBy=default.target\n"
     with open(os.path.join(UNIT_DIR, UNIT + ".service"), "w") as f:
@@ -755,7 +866,8 @@ def stop(s, pause_minutes=None):
         s["pausedUntil"] = "manual"
         if pause_minutes > 0:
             s["pausedUntil"] = (datetime.datetime.now() + datetime.timedelta(minutes=pause_minutes)).strftime("%Y-%m-%dT%H:%M")
-            code, out = run(["systemd-run", "--user", "--unit", RESUME_UNIT, "--on-active", "%dm" % pause_minutes, "systemctl", "--user", "start", UNIT])
+            # macOS'da vaqt kelganda modelni panel xizmati yoqadi (resume_watch)
+            code, out = (0, "") if MAC else run(["systemd-run", "--user", "--unit", RESUME_UNIT, "--on-active", "%dm" % pause_minutes, "--timer-property=AccuracySec=1s", "systemctl", "--user", "start", UNIT])
             if code != 0:
                 s["pausedUntil"] = "manual"
                 save(s)
@@ -770,6 +882,8 @@ def autostart(on=None):
     if code != 0:
         raise Fail(out)
     note = ""
+    if on and MAC:
+        return T("Model kompyuterga kirganingizda yonadi.")
     if on and run(["loginctl", "enable-linger", os.environ.get("USER", "")])[0] != 0:
         note = T("Model tizimga kirganingizda yonadi. Kirmasdan ham yonishi uchun: sudo loginctl enable-linger $USER")
     return note
@@ -833,10 +947,18 @@ def install_browser(report):
 
 
 def has_display():
+    if MAC:
+        return True
     return bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
 
 
 def find_browser():
+    if MAC:
+        for app, args in (("Google Chrome", ["--browser", "chrome"]), ("Microsoft Edge", ["--browser", "msedge"])):
+            if any(os.path.isdir(os.path.join(d, app + ".app")) for d in ("/Applications", os.path.join(HOME, "Applications"))):
+                return args
+        exe = "/Applications/Chromium.app/Contents/MacOS/Chromium"
+        return ["--executable-path", exe] if os.path.isfile(exe) else None
     for names, args in ((("google-chrome", "google-chrome-stable"), ["--browser", "chrome"]), (("microsoft-edge", "microsoft-edge-stable"), ["--browser", "msedge"])):
         if any(shutil.which(n) for n in names):
             return args
@@ -888,10 +1010,22 @@ def claude_env(s):
 
 # ---------------- Strata ----------------
 def strata_path():
+    if MAC:
+        return "/Applications/Strata.app"
     return os.path.join(DATA, "strata", "Strata.AppImage")
 
 
 def install_strata(report):
+    if MAC:                            # .dmg yuklanadi va ochiladi; Applications'ga foydalanuvchi o'zi tortadi
+        d = os.path.join(DATA, "strata")
+        os.makedirs(d, exist_ok=True)
+        f = os.path.join(d, STRATA["name"])
+        fetch(STRATA, f, report)
+        if not sha_ok(f, STRATA["sha"], report, T("Tekshirilmoqda: Strata")):
+            os.remove(f)
+            raise Fail(T("Strata fayli buzilgan va o'chirildi. Qayta urinib ko'ring."))
+        run(["open", f])
+        return T("Strata o'rnatuvchisi ochildi. Strata'ni Applications papkasiga torting, keyin shu amalni qayta bajaring.")
     if ARCH != "x64":
         raise Fail(T("Strata'ning Linux versiyasi faqat x86-64 uchun chiqarilgan."))
     d = os.path.dirname(strata_path())
@@ -913,7 +1047,7 @@ def install_strata(report):
 def open_strata():
     if not has_display():
         raise Fail(T("Strata oynali dastur. Ish stoli bor kompyuterda oching: ") + strata_path())
-    subprocess.Popen([strata_path()], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    subprocess.Popen(["open", "-a", strata_path()] if MAC else [strata_path()], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
 
 # ---------------- terminal ----------------
@@ -949,12 +1083,12 @@ def confirm(q, default=True):
 
 
 def pick_model(h, preset):
-    best = next((n for n, v in enumerate(MODELS) if usable(h) >= v["need"]), len(MODELS) - 1)
+    best = next((n for n, v in enumerate(MODELS) if fits(h, v)), len(MODELS) - 1)
     if preset is not None:
         return preset
     print(T("\nModelni tanlang:"))
     for n, v in enumerate(MODELS):
-        print("  %d) %-30s %s%s" % (n + 1, v["title"], v["note"], T("  [tavsiya]") if n == best else T("  [xotira kam]") if usable(h) < v["need"] else ""))
+        print("  %d) %-30s %s%s" % (n + 1, v["title"], v["note"], T("  [tavsiya]") if n == best else T("  [xotira kam]") if not fits(h, v) else ""))
     while True:
         a = ask(T("Raqami [%d]: ") % (best + 1), str(best + 1))
         if a.isdigit() and 1 <= int(a) <= len(MODELS):
@@ -964,7 +1098,9 @@ def pick_model(h, preset):
 def cmd_install(args):
     if ARCH is None:
         raise Fail(T("Bu protsessor turi qo'llanmaydi: ") + os.uname().machine)
-    if shutil.which("systemctl") is None or sc("show-environment")[0] != 0:
+    if MAC and ARCH != "arm64":
+        raise Fail(T("Intel protsessorli Mac qo'llanmaydi: faqat Apple Silicon (M1 va undan yangi)."))
+    if not MAC and (shutil.which("systemctl") is None or sc("show-environment")[0] != 0):
         raise Fail(T("systemd (foydalanuvchi rejimi) topilmadi. Oflayn AI modelni systemd xizmati sifatida ishlatadi."))
     yes = "--yes" in args or "-y" in args
     if not yes and not installed() and not any(x.startswith("--lang=") for x in args):
@@ -995,7 +1131,7 @@ def cmd_install(args):
     print(T("\n%s. Kerak: %s, diskda bo'sh: %s") % (v["title"], human(need), human(free_disk())))
     if free_disk() < need + 2 * GB:
         raise Fail(T("Diskda joy yetmaydi. Yengilroq modelni tanlang yoki OFLAYN_AI_HOME bilan boshqa papkani ko'rsating."))
-    if usable(h) < v["need"]:
+    if not fits(h, v):
         print(T("Diqqat: xotira bu model uchun kam, u juda sekin ishlashi yoki yonmasligi mumkin."))
     if not yes and not confirm(T("Boshlansinmi?")):
         return
@@ -1017,7 +1153,13 @@ def cmd_install(args):
     save(s)
     write_units()
     sc("enable", "--now", PANEL_UNIT)
-    if has_display():
+    if MAC:
+        try:
+            with open(WEBLOC, "wb") as f:
+                plistlib.dump({"URL": "http://127.0.0.1:%d/" % s["panelPort"]}, f)
+        except OSError:
+            pass
+    elif has_display():
         os.makedirs(os.path.dirname(DESKTOP), exist_ok=True)
         with open(DESKTOP, "w") as f:
             f.write("[Desktop Entry]\nType=Application\nName=Oflayn AI\nComment=Lokal modelni boshqarish\nExec=xdg-open http://127.0.0.1:%d/\nIcon=applications-science\nTerminal=false\nCategories=Utility;\n" % s["panelPort"])
@@ -1141,7 +1283,7 @@ def cmd_uninstall(a):
     sc("disable", "--now", UNIT)
     sc("disable", "--now", PANEL_UNIT)
     cancel_resume()
-    for f in (os.path.join(UNIT_DIR, UNIT + ".service"), os.path.join(UNIT_DIR, PANEL_UNIT + ".service"), BIN_LINK, DESKTOP,
+    for f in (os.path.join(UNIT_DIR, UNIT + ".service"), os.path.join(UNIT_DIR, PANEL_UNIT + ".service"), BIN_LINK, DESKTOP, WEBLOC, plist(UNIT), plist(PANEL_UNIT),
               os.path.join(os.path.dirname(DESKTOP), "strata-oflayn-ai.desktop")):
         if os.path.lexists(f):
             os.remove(f)
@@ -1257,9 +1399,12 @@ def main():
         print(T("Brauzer vositasi: ") + {"": T("o'chiq"), "clean": T("alohida toza oyna"), "own": T("o'z brauzerim")}[mode] + T(". Keyingi \"oflayn-ai claude\"dan kuchga kiradi."))
     elif c == "strata":
         if not os.path.exists(strata_path()):
-            print(T("Strata rasmiy manbadan (GitHub, 281 MB) yuklanadi. U alohida dastur: videokartani o'zi band qiladi, bu yerdagi model bilan bir vaqtda ishlatmang."))
-            install_strata(bar)
+            print(T("Strata rasmiy manbadan (GitHub) yuklanadi. U alohida dastur: videokartani o'zi band qiladi, bu yerdagi model bilan bir vaqtda ishlatmang."))
+            note = install_strata(bar)
             done_line()
+            if note:                       # macOS: o'rnatishni foydalanuvchi yakunlaydi
+                print(note)
+                return
             print(T("O'rnatildi: ") + strata_path())
         open_strata()
     elif c == "open":
@@ -1267,8 +1412,9 @@ def main():
         if sc("is-active", PANEL_UNIT)[1].splitlines()[-1:] != ["active"]:
             sc("start", PANEL_UNIT)
         print(url)
-        if has_display() and shutil.which("xdg-open"):
-            subprocess.Popen(["xdg-open", url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        opener = "open" if MAC else "xdg-open"
+        if has_display() and shutil.which(opener):
+            subprocess.Popen([opener, url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         else:
             print(T("Bu kompyuterda ish stoli yo'q. Boshqa kompyuterdan: ssh -L %d:127.0.0.1:%d FOYDALANUVCHI@SERVER, keyin shu manzilni oching.") % (s["panelPort"], s["panelPort"]))
     elif c == "log":
@@ -1374,7 +1520,7 @@ def panel_do(b):
             raise Fail(T("Noto'g'ri qiymat."))
         s["lang"] = b["lang"]
         save(s)
-        threading.Timer(0.5, lambda: os._exit(0)).start()   # systemd panelni yangi tilda qayta yoqadi
+        threading.Timer(0.5, lambda: os._exit(0)).start()   # systemd yoki launchd panelni yangi tilda qayta yoqadi
     else:
         raise Fail(T("Noma'lum amal."))
 
@@ -1424,7 +1570,22 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(400, {"error": T("Noto'g'ri so'rov")})
 
 
+def resume_watch():
+    """macOS: pauza vaqti tugaganda modelni yoqadi (Linux'da buni systemd taymeri qiladi)."""
+    while True:
+        time.sleep(20)
+        try:
+            s = load()
+            until = s["pausedUntil"]
+            if until and until != "manual" and datetime.datetime.now() >= datetime.datetime.strptime(until, "%Y-%m-%dT%H:%M"):
+                start(s, wait=False)
+        except Exception:                  # panel yiqilmasin
+            pass
+
+
 def panel(s):
+    if MAC:
+        threading.Thread(target=resume_watch, daemon=True).start()
     if not s["token"]:
         s["token"] = secrets.token_urlsafe(24)
         save(s)
@@ -1487,7 +1648,7 @@ if(n!=S.model&&!v.have){if(confirm(v.title+"\n\n"+{{Internetdan {0} yuklanadi. Y
 const active=!["stopped","paused","port","none"].includes(S.state);if(active&&!okBusy())return;dirty=false;act({action:"save",model:n,context:+$("context").value,sleep:+$("sleep").value,thinking:$("thinking").checked})};
 $("autostart").onchange=e=>act({action:"autostart",on:e.target.checked});
 $("browser").onchange=e=>{const v=e.target.value;if(v==="own"&&!confirm({{Model brauzeringizda siz kirgan akkauntlar (pochta, bank) nomidan harakat qila oladi. Claude Code so'ragan har bir ruxsatni o'qib, keyin tasdiqlang.\n\nDavom etilsinmi?}})){e.target.value=S.browser;return}act({action:"browser",mode:v})};
-$("bStrata").onclick=()=>{if(S.strata||confirm({{Strata rasmiy manbadan (GitHub, 281 MB) yuklanadi.\n\nU alohida dastur: modellarini o'zi yuklaydi va videokartani o'zi band qiladi. Bu yerdagi model bilan bir vaqtda ishlatmang.\n\nYuklansinmi?}}))act({action:"strata"})};
+$("bStrata").onclick=()=>{if(S.strata||confirm({{Strata rasmiy manbadan (GitHub) yuklanadi.\n\nU alohida dastur: modellarini o'zi yuklaydi va videokartani o'zi band qiladi. Bu yerdagi model bilan bir vaqtda ishlatmang.\n\nYuklansinmi?}}))act({action:"strata"})};
 $("lang").value=LANG;$("lang").onchange=async e=>{const r=await api({action:"lang",lang:e.target.value});if(r.error){msg(r.error);e.target.value=LANG;return}msg({{Til o'zgartirilmoqda}});setTimeout(()=>location.reload(),7000)};
 tick();setInterval(tick,2000);
 </script></body></html>"""
